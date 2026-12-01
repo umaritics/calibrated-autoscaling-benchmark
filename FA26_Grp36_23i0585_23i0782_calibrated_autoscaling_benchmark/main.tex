@@ -10,6 +10,7 @@
 \usepackage{tabularx}
 \usepackage{adjustbox}
 \usepackage[hyphens]{url}
+\usepackage[hidelinks]{hyperref}
 \usepackage{cite}
 \usepackage{xcolor}
 \usepackage{tikz}
@@ -20,7 +21,7 @@
 \title{Baseline Calibration Versus Predictive Autoscaling in Kubernetes: A Reproducible Pattern-Stratified Benchmark}
 
 \author{Muhammad Umar, Muhammad Usman Al Haq, Basharat Hussain, Muhammad Islam$^*$%
-\thanks{M.~Umar and M.~Usman Al Haq are pursuing their B.S. degree in Computer Science, National University of Computer and Emerging Sciences (NUCES), Islamabad 44000, Pakistan (e-mails: i230782@isb.nu.edu.pk, i230585@isb.nu.edu.pk).}%
+\thanks{M.~Umar and M.~Usman Al Haq are pursuing their B.S. degree in Computer Science, National University of Computer and Emerging Sciences (NUCES), Islamabad 44000, Pakistan (emails: i230782@isb.nu.edu.pk, i230585@isb.nu.edu.pk).}%
 \thanks{B.~Hussain is working with Department of Computer Science, National University of Computer and Emerging Sciences (NUCES), Islamabad 44000, Pakistan (email: basharat.hussain@isb.nu.edu.pk).}%
 \thanks{M.~Islam is working with College of Science \& Engineering, James Cook University, Cairns, QLD, Australia.}%
 \thanks{$^*$Correspondence: muhammad.islam1@jcu.edu.au}%
@@ -32,7 +33,7 @@
 \maketitle
 
 \begin{abstract}
-Predictive horizontal pod autoscalers are routinely evaluated against a single Kubernetes HPA configured at a 50\% CPU target with a 60\,s scale-down window. Because that baseline keeps half of every pod's requested CPU idle, a forecaster can win on pod count even when ordinary reactive tuning flips the ranking. We rebuild the online harness from Duman and Eken's pattern-aware PHPA study using the public \texttt{jthomperoo} operator and evaluate 11 live arms across a 155-run randomized QoS campaign, historical capacity-only repeats, and trace-derived replays. On 300\,s seasonal runs ($n{=}5$ core, $n{=}8$ pooled), every arm served all 14,984 requests with zero errors; a conservatively tuned HPA (70\% target, 300\,s scale-down, bounded scale-up) used 902.0\,pod-s (REI 0.333) versus 1,239.0 for 50\% HPA and 1,664.5 for Holt--Winters. Target-utilization sensitivity (50--80\%, $n{\ge}3$) and one-factor ablations ($n{=}3$) trace the seasonal savings to raising the CPU target, though moving from 70\% to 80\% doubles hot-sample saturation (0.281 to 0.572). Under 300\,s burst stress ($n{=}5$), error and unconstrained efficiency rankings split: Holt--Winters cut errors to 12.44\% versus 26.11\% (50\% HPA) and 47.48\% (70\% HPA), while dropping REI to 0.119 against 0.269 for 70\% HPA. However, a tuned 70\% HPA paired with a matched minimum-replica floor ($R_{\min}{=}5$ or $R_{\min}{=}7$, $n{=}3$) achieved 0.00\% burst errors at 1,500.0 and 2,100.0\,pod-s (REI 0.200 and 0.143), Pareto-dominating both original and retuned Holt--Winters. Code and raw artifacts live at \url{https://github.com/umaritics/calibrated-autoscaling-benchmark}.
+Kubernetes predictive autoscalers are frequently benchmarked against a single reactive Horizontal Pod Autoscaler (HPA) configured at a 50\% CPU target with a 60\,s scale-down window. Holding half of every pod's requested CPU idle makes it easy for a predictive controller to show lower pod counts even when routine reactive tuning flips the ranking. We rebuilt the online Kubernetes stack from Duman and Eken's pattern-aware PHPA study using the public \texttt{jthomperoo} operator and tested 18 policy manifests across 155 randomized QoS revision runs, 151 expansion runs (15\,s cadence matching, Linear PHPA, 2024 Azure LLM traces, and a 30\,min composite trace), 18 historical capacity-only runs, and multi-pattern trace replays. In 300\,s seasonal trials ($n{=}5$ core, $n{=}8$ pooled), every controller served all 14,984 requests with zero errors. A tuned HPA (70\% CPU target, 300\,s scale-down stabilization, bounded scale-up) used 902.0\,pod-s (REI 0.333), compared with 1,239.0 for 50\% HPA and 1,664.5 for Holt--Winters. Target-utilization sweeps (50\%--80\%, $n{\ge}3$) and one-factor ablations ($n{=}3$) trace nearly all seasonal savings to raising the CPU target; pushing from 70\% to 80\% doubles hot-sample saturation from 0.281 to 0.572. Under 300\,s burst load ($n{=}5$), error rate and unconstrained REI disagree: Holt--Winters dropped errors to 12.44\% against 26.11\% (50\% HPA) and 47.48\% (70\% HPA), but its REI fell to 0.119 versus 0.269 for 70\% HPA. Adding a matched minimum-replica floor to tuned 70\% HPA ($R_{\min}{=}5$ or $R_{\min}{=}7$, $n{=}3$) cut burst errors to 0.00\% at 1,500.0 and 2,100.0\,pod-s (REI 0.200 and 0.143), beating both original and retuned Holt--Winters on errors and capacity simultaneously. Code, manifests, and raw data are published at \url{https://github.com/umaritics/calibrated-autoscaling-benchmark}.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -40,62 +41,60 @@ Kubernetes, horizontal pod autoscaler, Holt--Winters, baseline calibration, work
 \end{IEEEkeywords}
 
 \section{Introduction}
-\IEEEPARstart{K}{ubernetes} clusters scale stateless services horizontally through the Horizontal Pod Autoscaler (HPA)~\cite{nguyen2020,carrion2022}. HPA reacts after metrics scraping detects CPU or memory pressure, so pod startup and readiness delays can leave an application short on replicas during sharp traffic rises~\cite{pahl2019,aldhuraibi2018}. Predictive horizontal pod autoscaling (PHPA) feeds short-horizon demand forecasts into replica calculation to scale earlier.
+\IEEEPARstart{S}{tateless} services on Kubernetes normally adjust replica counts through the Horizontal Pod Autoscaler (HPA)~\cite{nguyen2020,carrion2022}. HPA polls pod CPU or memory usage on a fixed loop and scales out only after utilization crosses a configured threshold. During steep arrival ramps, the delay between a traffic jump, metrics scraping, pod scheduling, and readiness checks can leave the service short of replicas~\cite{pahl2019,aldhuraibi2018}. Predictive horizontal pod autoscaling (PHPA) tries to close that gap by running a short-horizon forecast over recent metrics and passing the predicted load into the replica formula.
 
-Whether prediction justifies its extra state and tuning depends on the reactive baseline placed opposite it. Qu et al.~\cite{qu2018} warned that weakly tuned baselines inflate proactive claims, and Google's Autopilot~\cite{rzadca2020} achieved tight cluster utilization using reactive heuristics with calibrated safety margins. Recent Kubernetes autoscalers including AAPA~\cite{aapa2025}, LARE-HPA~\cite{larehpa2024}, PAHPA~\cite{pahpa2026}, and ANN-HS~\cite{annhs2025} still test against a default 50\% HPA, even though Mogul and Wilkes~\cite{mogul2019} and Herbst et al.~\cite{herbst2013} showed that CPU averages hide client-visible drops and tail latency.
+How much value a forecaster adds depends directly on the reactive HPA placed next to it. Many predictive autoscaling studies, including AAPA~\cite{aapa2025}, LARE-HPA~\cite{larehpa2024}, PAHPA~\cite{pahpa2026}, and ANN-HS~\cite{annhs2025}, benchmark against an untuned 50\% CPU HPA. Earlier critiques warned that loose reactive baselines exaggerate proactive gains~\cite{qu2018}, and production data from Google's Autopilot showed that reactive heuristics with calibrated safety margins can reach tight utilization without a forecasting model~\cite{rzadca2020}. Aggregate CPU figures can also hide dropped requests and tail latency spikes when a cluster runs close to saturation~\cite{mogul2019,herbst2013}.
 
-Duman and Eken~\cite{duman2026} introduced a six-pattern workload taxonomy (seasonal, burst, growing, on/off, chaotic, stepped) and compared Holt--Winters PHPA against a 50\% CPU HPA with a 60\,s scale-down timer. That reference leaves 50\% CPU slack per pod and shrinks Kubernetes' default 300\,s cooldown. Two practical questions remain untested in their harness. First, how much of Holt--Winters' capacity lead vanishes if the reactive HPA moves to a 70\% utilization target with standard stabilization and bounded scale-up? Second, when every HTTP request is accounted for under burst or overload stress, does prediction lower errors through forecast timing or through higher average replica counts?
+Duman and Eken~\cite{duman2026} grouped cloud traffic into six patterns (seasonal, burst, growing, on/off, chaotic, and stepped) and evaluated a Holt--Winters PHPA against a 50\% CPU HPA whose scale-down timer was shortened to 60\,s. That reference leaves 50\% idle CPU headroom per pod and overrides Kubernetes' default 300\,s cooldown. Two empirical questions are left untested by that comparison. First, what happens to Holt--Winters' capacity lead when the reactive HPA is moved to a 70\% CPU target with standard 300\,s stabilization and bounded scale-up? Second, under burst or overload traffic with every HTTP request accounted for, does Holt--Winters lower failures because of advance prediction or because it holds more pods active across the window?
 
-We rebuild their Kubernetes stack with the public \texttt{jthomperoo} PHPA operator and run controlled comparisons over frozen open-loop schedules. Our data span a 93-run randomized QoS campaign across seasonal and burst traffic (core runs, one-factor HPA ablations, retuned Holt--Winters variants, a capacity-matched static pool, and a peak-RPS sweep), 120\,s capacity-only repeats, multi-pattern Protocol~B replays (NASA HTTP, Alibaba, on/off, growing, stepped, and chaotic), a full audit of all 42 released D2 traces, and rolling forecasts across all 600 synthetic D1 scenarios plus raw NASA and Alibaba series. On serviceable traffic, raising the reactive CPU target to 70\% accounts for nearly all capacity savings and beats Holt--Winters on Resource Efficiency Index (REI). Under burst and trace overload, Holt--Winters lowers request failures at $2.9\times$ to $3.8\times$ the pod-seconds of tuned HPA, while a static pool matched to Holt--Winters' mean ready replicas beats Holt--Winters on burst error rate.
+We rebuilt Duman and Eken's Kubernetes stack around the public \texttt{jthomperoo} PHPA operator and ran isolated single-arm trials over frozen open-loop arrival schedules. The recorded evidence spans 155 randomized QoS revision runs across seasonal and burst traffic (core comparisons, one-factor HPA ablations, retuned Holt--Winters variants, a capacity-matched static pool, peak-RPS sweeps, 50\%--80\% target sweeps, and matched-floor burst arms), 151 expansion runs (15\,s cadence control, \texttt{Linear} PHPA, 2024 Azure LLM inference replays, and a 30\,min composite trace), 18 historical 120\,s capacity-only repeats, and multi-pattern Protocol~B replays on NASA HTTP, Alibaba, on/off, growing, stepped, and chaotic schedules. Alongside the live runs, we audited all 42 released D2 traces and evaluated rolling forecasts across all 600 synthetic D1 scenarios and raw NASA and Alibaba series. On serviceable traffic, moving the reactive CPU target to 70\% accounts for almost all capacity savings and gives the highest Resource Efficiency Index (REI). Under burst and trace overload, Holt--Winters cuts request failures at $2.9\times$ to $3.8\times$ the pod-seconds of $R_{\min}{=}1$ tuned HPA, while raising the tuned HPA floor to $R_{\min}{=}5$ removes burst errors completely at lower cost than both Holt--Winters and \texttt{Linear} PHPA.
 
 \section{Related Work}
 
 \subsection{Reactive HPA Mechanics and Parameter Sensitivity}
-Kubernetes HPA sets desired replicas from the ratio of observed CPU utilization to a configured target~\cite{nguyen2020}, bounded by scrape cadence and \texttt{autoscaling/v2} stabilization policies~\cite{carrion2022}. Default Kubernetes stabilization waits 300\,s before scaling down, yet many studies shorten it to 60\,s or keep a 50\% utilization target. Augustyn et al.~\cite{augustyn2024} tuned stabilization windows and kernel load estimates on medical workloads, cutting instantiated nodes by 15\% without predictive models. Control-theoretic surveys~\cite{ullah2018} treat target thresholds and rate limits as primary design variables rather than fixed constants.
+Kubernetes HPA calculates desired replicas from the ratio of observed CPU utilization to a target percentage~\cite{nguyen2020}, subject to scrape intervals and \texttt{autoscaling/v2} stabilization windows~\cite{carrion2022}. The default scale-down window is 300\,s, yet published evaluations often drop it to 60\,s and leave the CPU target at 50\%. On medical workloads, Augustyn et al.~\cite{augustyn2024} tuned stabilization windows and kernel load estimates and cut instantiated nodes by 15\% with no predictive model. Control-theoretic reviews treat target thresholds and rate limits as primary controller parameters~\cite{ullah2018}, not fixed constants.
 
-Production experience points the same way. Autopilot~\cite{rzadca2020} pairs exponentially smoothed usage windows with reactive margins to contain slack across Google clusters. In reinforcement learning, Zhang et al.~\cite{rlscale2026} tested six deep RL controllers against a calibrated rule-based HPA across 240 Kubernetes runs in RLScale-Bench; the calibrated rule controller achieved the lowest cost on all six workloads, showing that baseline calibration often dominates algorithm choice.
+Operational and benchmark evidence points in the same direction. Google's Autopilot uses exponentially smoothed usage windows with reactive margins to keep slack low across production clusters~\cite{rzadca2020}. In reinforcement learning, RLScale-Bench~\cite{rlscale2026} tested six deep RL controllers against a calibrated rule-based HPA over 240 Kubernetes runs; the calibrated rule controller finished with the lowest resource cost on all six workloads.
 
 \subsection{Lightweight Smoothing and Learned Predictors}
-Exponential smoothing~\cite{holt2004,winters1960} remains common in Kubernetes operators because updates run in constant memory without offline GPU training. Shahin~\cite{shahin2016} applied multi-seasonal Holt--Winters to cloud provisioning, and Hyndman and Khandakar~\cite{hyndman2008} automated smoothing selection. Duman and Eken~\cite{duman2026} run Holt--Winters at 10\,s sync ($\alpha{=}0.9$, $\beta{=}0.2$, $\gamma{=}0.3$, \texttt{seasonalPeriods=6}) alongside offline comparisons of tree and neural models and a Gemini pattern classifier (96.7\% reported accuracy).
+Exponential smoothing~\cite{holt2004,winters1960} fits naturally inside Kubernetes operators because updates use constant memory and need no offline GPU training. Multi-seasonal Holt--Winters has been applied to cloud provisioning~\cite{shahin2016}, with automated parameter selection formalized by Hyndman and Khandakar~\cite{hyndman2008}. In Duman and Eken's PHPA setup~\cite{duman2026}, Holt--Winters runs at a 10\,s sync interval ($\alpha{=}0.9$, $\beta{=}0.2$, $\gamma{=}0.3$, \texttt{seasonalPeriods=6}), paired with offline tree and neural evaluations and a Gemini pattern classifier (96.7\% reported accuracy).
 
-Heavier predictors substitute gradient-boosted trees or neural networks for smoothing. Imdoukh et al.~\cite{imdoukh2020} compared LSTM and ARIMA on container traces and observed that extra model complexity rarely yielded proportional accuracy gains. Mondal et al.~\cite{mondal2023}, Rubak and Taheri~\cite{rubak2023}, and da Silva et al.~\cite{annhs2025} feed neural load forecasts into Kubernetes scalers to damp replica oscillation. PAHPA~\cite{pahpa2026} pairs LightGBM forecasts with queueing corrections to cut $p_{99}$ latency, while LARE-HPA~\cite{larehpa2024} adapts scaling thresholds online to balance latency and utilization. Because these studies benchmark against default HPA settings, forecast accuracy and controller-policy effects remain tangled.
+Several studies replace smoothing with neural networks or tree ensembles. Recurrent and feed-forward load forecasters have been wired into custom Kubernetes scalers to damp replica oscillation~\cite{mondal2023,rubak2023,annhs2025}, though direct container-trace comparisons between LSTM and ARIMA found that heavier neural models did not reliably beat simpler baselines in forecast error~\cite{imdoukh2020}. Hybrid designs combine predictors with queueing or threshold logic: PAHPA pairs LightGBM forecasts with a queueing correction to lower $p_{99}$ latency~\cite{pahpa2026}, and LARE-HPA adjusts scaling thresholds online to trade utilization against latency~\cite{larehpa2024}. Since all of these evaluations compare against a default HPA, controller-policy tuning and forecast quality remain confounded in their reported margins.
 
 \subsection{Burst-Aware, Regime-Adaptive, and RL Scaling}
-Abrupt traffic spikes punish reactive scrape lag. Abdullah et al.~\cite{abdullah2022} detect burst onset early on microservice traces, and BASE~\cite{base2026} uses stacked ensembles to guard tail-latency SLOs. AAPA~\cite{aapa2025} labels over 300,000 Azure Functions windows into spike, periodic, ramp, and stationary archetypes and introduces REI; on spikes, it cuts SLO violations by up to 50\% at $2\times$--$8\times$ resource cost. Jeong and Jeong~\cite{arascaler2025} switch scaling rules across four traffic states using ETimeMixer in ARAScaler.
+Sharp traffic spikes expose reactive scrape lag. Burst-aware designs detect spike onset early on microservice traces~\cite{abdullah2022} or rely on stacked ensembles to hold tail-latency SLOs~\cite{base2026}. Regime-adaptive frameworks route workloads across multiple rules: ARAScaler switches policies over four traffic states using ETimeMixer~\cite{arascaler2025}, and AAPA classifies over 300,000 Azure Functions windows into spike, periodic, ramp, and stationary archetypes while introducing REI~\cite{aapa2025}. On spike archetypes, AAPA cuts SLO violations by up to 50\% at $2\times$ to $8\times$ the resource footprint.
 
-Reinforcement learning scalers adapt thresholds or replica deltas directly: Santos et al.~\cite{santos2023} report 30\% savings over default HPA in \texttt{gym-hpa}, Rossi et al.~\cite{rossi2023} use multi-agent RL for multi-metric thresholds, Park et al.~\cite{park2024} model call graphs with GNNs, and Wang et al.~\cite{wang2024} run DeepScaling across over 1,900 Ant Group services. Surveys~\cite{lorido2014,qu2018,barnawi2020,catillo2023,dogani2023,jeong2025} note that varying baselines, caps, and hardware prevent clean cross-paper ranking.
+RL-based autoscalers learn scaling thresholds or replica actions directly. Training environments such as \texttt{gym-hpa} report 30\% cost savings over default HPA~\cite{santos2023}, and multi-agent formulations adapt multi-metric thresholds online~\cite{rossi2023}. Larger graph and production systems extend RL to call-graph SLO scaling~\cite{park2024} and over 1,900 production services at Ant Group in DeepScaling~\cite{wang2024}. Across this literature, survey papers note that different HPA defaults, replica caps, and cluster specs make direct cross-paper ranking unreliable~\cite{lorido2014,qu2018,barnawi2020,catillo2023,dogani2023,jeong2025}.
 
 \subsection{Workload Traces and Reproducibility}
-On the methodology side, Herbst et al.~\cite{herbst2013}, Bauer et al.~\cite{bauer2017}, and Mogul and Wilkes~\cite{mogul2019} established that elasticity evaluation requires pairing speed and capacity metrics with user-facing errors, while Machiraju et al.~\cite{mca2026} and Schroeder et al.~\cite{schroder2023} document missing manifests and unpinned environments across prior autoscaling studies. Table~\ref{tab:rw_gap} positions our benchmark against the closest empirical studies: prior work either compares against an untuned 50\%/default HPA, omits request-level QoS accounting, or focuses on RL rather than lightweight time-series predictors. Following time-series validation~\cite{hyndman2006,bergmeir2018} and computational reproducibility rules~\cite{sandve2013}, we keep raw logs, failed runs, and deterministic checks open.
+Early elasticity studies established that scaling benchmarks need user-facing error and latency metrics alongside capacity counts~\cite{herbst2013,bauer2017,mogul2019}. Audits of published autoscaling papers still find missing YAML manifests, unpinned operator images, and incomplete trace specs~\cite{mca2026,schroder2023}. Table~\ref{tab:rw_gap} compares our benchmark scope with the closest empirical studies. We follow standard rolling time-series validation~\cite{hyndman2006,bergmeir2018} and computational artifact retention rules~\cite{sandve2013} by committing all raw logs, failed runs, manifests, and automated verifiers.
 
 \subsection{Research Questions and Scope}
-We organize the benchmark around three concrete questions:
+Three research questions guide our experiments:
 
-\textbf{RQ1 (Calibration and factor attribution).} Under seasonal and burst demand with full request accounting, how do capacity and QoS compare across 50\% soft HPA, 70\% tuned HPA, and Holt--Winters PHPA, and which single reactive knob drives the difference?
+\textbf{RQ1 (Calibration and factor attribution).} Under seasonal and burst demand with full request accounting, how do capacity and QoS compare across 50\% soft HPA, 70\% tuned HPA, and Holt--Winters PHPA, and which single reactive knob accounts for the capacity gap?
 
-\textbf{RQ2 (Predictor tuning versus matched static capacity).} Does retuning Holt--Winters to a 70\% target and wave-matched seasonal period recover efficiency without losing burst protection, and can a static pool sized to Holt--Winters' mean ready count match its burst error rate?
+\textbf{RQ2 (Predictor tuning versus matched capacity).} Does retuning Holt--Winters to a 70\% target and an 80\,s seasonal period recover efficiency without sacrificing burst protection, and can a static pool or matched-floor reactive HPA sized to Holt--Winters' mean ready count match its burst error rate?
 
-\textbf{RQ3 (Cross-pattern generalization and forecast linkage).} Across NASA, Alibaba, on/off, growing, stepped, and chaotic live replays plus 600 offline D1 scenarios, when do offline MAE rankings align with live request QoS and REI?
+\textbf{RQ3 (Cross-pattern generalization and forecast linkage).} Across NASA, Alibaba, Azure LLM, composite, on/off, growing, stepped, and chaotic live replays plus 600 offline D1 scenarios, when do offline MAE rankings match live HTTP QoS and REI?
 
-We hold the Holt--Winters formulation fixed and omit Duman and Eken's Gemini classifier (96.7\% accuracy) and $+37.4\%$ offline comparison denominator, focusing on controller calibration and measured request outcomes.
-
-\section{Methodology}
+We hold the additive Holt--Winters update equations fixed and omit Duman and Eken's Gemini classifier (96.7\% accuracy) and their $+37.4\%$ offline improvement denominator, focusing on controller calibration and measured HTTP outcomes.
 
 \begin{figure*}[!t]
 \centering
-\begin{adjustbox}{max width=\textwidth}
-\input{figures/framework_diagram}
-\end{adjustbox}
-\caption{End-to-end calibrated Kubernetes autoscaling evaluation framework, spanning open-loop workload and trace ingestion, isolated \texttt{kind} cluster execution, 11 single-arm reactive and predictive controllers, and 15-check integrity-gated multi-metric evaluation.}
+\includegraphics[width=\textwidth]{figures/fig_framework.pdf}
+\caption{End-to-end calibrated Kubernetes autoscaling benchmark framework, connecting frozen workload schedules and real-world traces to open-loop \texttt{aiohttp} load generation, an isolated single-node \texttt{kind} cluster, single-arm reactive/predictive/static controllers, and a 15-check integrity gate feeding multi-metric QoS and Pareto evaluation.}
 \label{fig:arch}
 \end{figure*}
 
+\section{Methodology}
+
 \subsection{Cluster Infrastructure and Application}
-Live tests target \texttt{php-apache} (\texttt{php:8.2-apache}) with \texttt{metrics-server} v0.7.1. Each HTTP request executes $5\times 10^5$ square-root iterations in PHP under a \texttt{200m} CPU / \texttt{64Mi} memory request and \texttt{500m} CPU / \texttt{128Mi} limit. Readiness probes poll \texttt{/index.php} every 5\,s after 5\,s (3\,s timeout); liveness probes poll every 10\,s after 15\,s (5\,s timeout).
+Every live test runs against \texttt{php-apache} (\texttt{php:8.2-apache}) with \texttt{metrics-server} v0.7.1. Each incoming HTTP request executes $5\times 10^5$ square-root iterations in PHP inside a container given \texttt{200m} CPU / \texttt{64Mi} memory requests and \texttt{500m} CPU / \texttt{128Mi} limits. Readiness probes hit \texttt{/index.php} every 5\,s after an initial 5\,s wait (3\,s timeout); liveness probes run every 10\,s after 15\,s (5\,s timeout).
 
-Two cluster environments appear and are never pooled. Historical capacity-only runs (Section~V-D) ran on Docker Desktop Kubernetes v1.36.1 (\texttt{desktop-control-plane}, 8 vCPU, 8\,GiB via WSL2 Ubuntu 24.04). All Protocol~B replays and the 93-run revision campaign ran on a dedicated single-node \texttt{kind} cluster (\texttt{calibrated-live-control-plane}, Kubernetes v1.32.2, 8 vCPU, 19.2\,GiB allocatable RAM, \texttt{containerd}), reached over NodePort 30080 mapped to host port 18080. Because \texttt{syswe/predictive-horizontal-pod-autoscaler:latest} was absent from Docker Hub, predictive arms run \texttt{jthomperoo/predictive-horizontal-pod-autoscaler:v0.13.2} under \texttt{jamiethompson.me/v1alpha1} with identical Holt--Winters settings. Before every run, HPA/PHPA objects and pods are deleted, the PHPA pod is restarted on predictive arms to clear state, and one controller runs alone (Fig.~\ref{fig:arch}).
+Three cluster hosts appear in the artifact tree and are kept strictly separate in all calculations. Historical capacity-only runs (Section~IV-D) ran on Docker Desktop Kubernetes v1.36.1 (\texttt{desktop-control-plane}, 8 vCPU, 8\,GiB via WSL2 Ubuntu 24.04). All Protocol~B multi-pattern replays and the 155-run revision campaign (Phases~A--F) ran on a dedicated single-node \texttt{kind} cluster (\texttt{calibrated-live-control-plane}, Kubernetes v1.32.2, 8 vCPU, 19.2\,GiB allocatable RAM, \texttt{containerd}), exposed through NodePort 30080 mapped to host port 18080. The 151-run Expansion~v2 campaign ran on a separate 4-vCPU single-node \texttt{kind} VM with identical images, manifests, and validation checks. Since \texttt{syswe/predictive-horizontal-pod-autoscaler:latest} was missing from Docker Hub, predictive arms run \texttt{jthomperoo/predictive-horizontal-pod-autoscaler:v0.13.2} under \texttt{jamiethompson.me/v1alpha1} with the same Holt--Winters coefficients. Prior to each run, the runner deletes all HPA/PHPA resources and application pods, restarts the PHPA operator pod on predictive trials so no prior smoothing state leaks across runs, and activates one controller at a time (Fig.~\ref{fig:arch}).
 
-\begin{table}[!b]
+\begin{table}[!t]
 \caption{Comparison With Closest Kubernetes Autoscaling Benchmarks}
 \label{tab:rw_gap}
 \centering
@@ -111,7 +110,7 @@ RLScale-Bench~\cite{rlscale2026} & 6 workloads (RL) & Calibrated rule HPA & Cost
 Augustyn et al.~\cite{augustyn2024} & Medical traffic & Target + window sweep & Latency & Configs \\
 AAPA~\cite{aapa2025} & Azure Functions & Default HPA & SLO/REI & Simulator \\
 LARE-HPA~\cite{larehpa2024} & Microservices & Default HPA & Latency & Code \\
-\textbf{This study} & \textbf{6 synth.\ + 2 traces} & \textbf{50--80\% + 1-fac.\ + min} & \textbf{Full HTTP} & \textbf{CSV/YAML} \\
+\textbf{This study} & \textbf{6 synth.\ + 3 traces} & \textbf{50--80\% + 1-fac.\ + min} & \textbf{Full HTTP} & \textbf{CSV/YAML} \\
 \bottomrule
 \end{tabular}
 \end{adjustbox}
@@ -122,13 +121,13 @@ Reactive HPA sets desired replicas $R_{\mathrm{des}}$ from current replicas $R_{
 \begin{equation}
 R_{\mathrm{des}} = \operatorname{clip}\!\left(\left\lceil R_{\mathrm{cur}} \cdot \frac{U_{\mathrm{cur}}}{U_{\mathrm{tgt}}} \right\rceil,\; R_{\min},\; R_{\max}\right),
 \end{equation}
-with $R_{\min}{=}1$ (or $R_{\min}{=}7$ in the matched-floor burst arm), $R_{\max}{=}20$, and Kubernetes' default 10\% tolerance band ($|U_{\mathrm{cur}}/U_{\mathrm{tgt}} - 1| \le 0.10$, inside which no scaling occurs). In the live loop, \texttt{metrics-server} aggregates container CPU samples over 15\,s windows, the Kubernetes HPA controller evaluates Eq.~(1) every 15\,s, and the \texttt{jthomperoo} PHPA operator polls and updates every 10\,s (\texttt{syncPeriod=10000}\,ms). Consequently, reactive HPA can lag up to one 15\,s scrape plus one 15\,s sync cycle before issuing a scale-out, whereas PHPA acts on a 10\,s cadence using smoothed predictions. Additive Holt--Winters replaces $U_{\mathrm{cur}}$ with a one-step forecast $\hat{y}_{t+1} = \ell_t + b_t + s_{t+1-m}$:
+with $R_{\min}{=}1$ (or $R_{\min}{\in}\{5,7\}$ in the matched-floor burst arms), $R_{\max}{=}20$, and Kubernetes' built-in 10\% deadband ($|U_{\mathrm{cur}}/U_{\mathrm{tgt}} - 1| \le 0.10$, inside which replica counts stay fixed). On the cluster, \texttt{metrics-server} aggregates container CPU usage in 15\,s windows, the Kubernetes HPA loop runs Eq.~(1) every 15\,s, and the \texttt{jthomperoo} PHPA operator polls every 10\,s by default (\texttt{syncPeriod=10000}\,ms, alongside a 15\,s matched-cadence arm in Expansion~v2). A reactive scale-out can lag behind a load jump by up to one 15\,s scrape window plus one 15\,s sync tick, whereas default PHPA updates every 10\,s from smoothed forecasts. Additive Holt--Winters replaces $U_{\mathrm{cur}}$ with the one-step forecast $\hat{y}_{t+1} = \ell_t + b_t + s_{t+1-m}$:
 \begin{align}
 \ell_t &= \alpha (y_t - s_{t-m}) + (1 - \alpha)(\ell_{t-1} + b_{t-1}), \\
 b_t    &= \beta (\ell_t - \ell_{t-1}) + (1 - \beta) b_{t-1}, \\
 s_t    &= \gamma (y_t - \ell_{t-1} - b_{t-1}) + (1 - \gamma) s_{t-m},
 \end{align}
-where $m$ is \texttt{seasonalPeriods} and \texttt{storedSeasons=4}. Table~\ref{tab:arms} lists all ten arms in \texttt{policies/}. At 10\,s sync, \texttt{seasonalPeriods=6} spans 60\,s, whereas the seasonal wave cycles every $\approx$80\,s; \texttt{seasonalPeriods=8} matches that 80\,s period.
+where $m$ is \texttt{seasonalPeriods} and \texttt{storedSeasons=4}. Table~\ref{tab:arms} lists all 15 controller configurations defined by the 18 YAML manifests in \texttt{policies/}. At 10\,s sync, \texttt{seasonalPeriods=6} spans 60\,s, while the seasonal test wave repeats roughly every 80\,s; setting \texttt{seasonalPeriods=8} matches that 80\,s cycle.
 
 \begin{table}[!t]
 \caption{Evaluated Live Controller Arms (Replicas 1--20 Unless Static)}
@@ -162,45 +161,43 @@ Static equal-cap. & -- & Fixed $\lceil\mu_{\mathrm{ready}}(\mathrm{HW})\rceil$ &
 \end{table}
 
 \subsection{Live Protocols and Integrity Gates}
-\textbf{Protocol~A (historical capacity runs)} keeps the busybox replica generator and 5\,s \texttt{kubectl} collector over 120\,s after a 30\,s warmup ($n{=}3$ on seasonal and burst), logging pods and CPU millicores without HTTP request accounting.
+In Protocol~A (historical capacity runs), we kept the upstream busybox replica load generator and 5\,s \texttt{kubectl} sampler over a 120\,s measurement window after a 30\,s warmup ($n{=}3$ on seasonal and burst). That protocol logs pod counts and CPU millicores without HTTP request accounting.
 
-\textbf{Protocol~B (QoS-capable replays)} freezes a timestamp schedule (\texttt{trace.csv}) and dispatches open-loop HTTP requests via Python \texttt{aiohttp} after a 120\,s warmup (4\,RPS). In the \textbf{155-run revision campaign}, D1 seasonal and burst windows (30 bins $\times$ 10\,s = 300\,s) map \texttt{pod\_count} affinely to $[20, 80]$\,RPS (14,984 seasonal requests, 10,315 burst requests):
+Protocol~B (QoS-capable replays) uses a pre-generated arrival file (\texttt{trace.csv}) and dispatches open-loop HTTP traffic via Python \texttt{aiohttp} after a 120\,s warmup at 4\,RPS. For the 155-run randomized revision campaign, D1 seasonal and burst windows (30 bins $\times$ 10\,s = 300\,s) map \texttt{pod\_count} affinely to $[20, 80]$\,RPS (14,984 seasonal requests, 10,315 burst requests):
 \begin{itemize}
 \item \textit{Phase~A (Core QoS):} 4 core arms $\times$ 2 patterns $\times$ $n{=}5$, randomized (40 runs).
 \item \textit{Phase~B (Ablations):} 9 arms on seasonal $\times$ $n{=}3$, randomized (27 runs).
 \item \textit{Phase~C (Static equal-capacity):} fixed pools at $\lceil\mu_{\mathrm{ready}}(\mathrm{HW})\rceil$ (6 pods seasonal, 8 burst) $\times$ $n{=}3$ (6 runs).
 \item \textit{Phase~D (Peak-RPS sweep):} 4 core arms $\times$ 5 seasonal peaks $\{40,60,80,100,120\}$\,RPS (20 runs, 8,995 to 20,973 requests).
-\item \textit{Phases~E \& F (R1 supplement):} HPA 60\% and 80\% sensitivity on seasonal and burst ($n{=}3$, 12 runs), matched-floor burst controls \texttt{hpa\_tuned\_min5} and \texttt{hpa\_tuned\_min7} ($n{=}3$, 6 runs), burst peak-RPS sweep 40--120\,RPS ($n{=}1$, 20 runs), and 24 extra seasonal sweep repeats upgrading 40, 80, and 120\,RPS to $n{=}3$.
-\item \textit{Expansion v2 (151 accepted runs on 4-vCPU VM):} Upgraded all burst sweep points (40--120\,RPS) and seasonal 60/100\,RPS points with $n{=}2$ additional repeats (56 runs); matched PHPA \texttt{syncPeriod=15000}\,ms to HPA's 15\,s cadence ($n{=}5$) plus seasonal \texttt{hpa\_tuned\_min5} ($n{=}3$, 23 runs); evaluated \texttt{jthomperoo}'s native \texttt{Linear} PHPA (50\%/70\%, 32 runs); replayed two 300\,s regimes from the 2024 Azure LLM Inference trace (\texttt{AzureLLMInferenceTrace\_conv.csv}, diurnal 20--60\,RPS and burst 15--85\,RPS, $n{=}3$, 30 runs); and ran a 1,800\,s composite multi-regime schedule (10--85\,RPS across quiet, seasonal, burst, quiet, and ramp segments, $n{=}2$, 10 runs).
+\item \textit{Phases~E \& F (R1 supplement):} HPA 60\% and 80\% target sweeps on seasonal and burst ($n{=}3$, 12 runs), matched-floor burst controls \texttt{hpa\_tuned\_min5} and \texttt{hpa\_tuned\_min7} ($n{=}3$, 6 runs), burst peak-RPS sweep 40--120\,RPS ($n{=}1$, 20 runs), and 24 extra seasonal sweep repeats upgrading 40, 80, and 120\,RPS to $n{=}3$.
+\item \textit{Expansion v2 (151 accepted runs on 4-vCPU VM):} $n{=}2$ additional repeats on all burst sweep points (40--120\,RPS) and seasonal 60/100\,RPS points (56 runs); cadence-matched PHPA at \texttt{syncPeriod=15000}\,ms ($n{=}5$) plus seasonal \texttt{hpa\_tuned\_min5} ($n{=}3$, 23 runs); \texttt{jthomperoo}'s native \texttt{Linear} PHPA at 50\% and 70\% targets (32 runs); two 300\,s windows from the 2024 Azure LLM Inference trace (\texttt{AzureLLMInferenceTrace\_conv.csv}, diurnal 20--60\,RPS and burst 15--85\,RPS, $n{=}3$, 30 runs); and a 1,800\,s composite multi-regime schedule (10--85\,RPS across quiet, seasonal, burst, quiet, and ramp segments, $n{=}2$, 10 runs).
 \end{itemize}
-Every 5\,s, the runner records \texttt{/proc/loadavg} (\texttt{load1}), \texttt{/proc/meminfo}, and \texttt{/proc/pressure}. Fifteen automated checks in \texttt{analyze\_runs.py} validate every trial without imputing missing telemetry. Seven client-side checks trigger \texttt{REJECT} on failure: trace SHA-256 verification, exact scheduled-count matching, zero missing/unexpected/duplicate request rows, monotonic request timestamps, zero generator drops, and dispatch delay $p_{99} \le 100$\,ms. Eight cluster-side checks trigger \texttt{INCONCLUSIVE} on failure: presence of the completion marker, non-empty metric logs, CPU sample coverage above 90\%, maximum inter-sample gap below 15\,s, measurement window bracketing, consistent metric timestamps, observed scaling response, and single-controller exclusivity. Client failures are classified from HTTP status codes and Python \texttt{aiohttp} exceptions into \texttt{TimeoutError}, connection resets (\texttt{ClientOSError}), server disconnections (\texttt{ServerDisconnectedError}), and non-200 HTTP statuses. All 93 revision runs passed as \texttt{ACCEPT} (an early Phase~C flag-formatting typo aborted before starting load and was re-run cleanly).
 
-Earlier \textbf{multi-pattern Protocol~B replays} cover 420\,s (1,200\,s for stepped) demand schedules under the same integrity pipeline: NASA July 1995 HTTP requests ($n{=}3$ Soft, $n{=}2$ Tuned, $n{=}3$ HW after two Repeat-3 Tuned runs fell short at 75/84 = 89.3\% CPU coverage), Alibaba v2018 container \texttt{c\_1} (42 irregular samples warped to 42 $\times$ 10\,s bins at 6.21--120\,RPS, $n{=}1$), D1 on/off scenario 81 (one upward and one downward step up to 120\,RPS, $n{=}1$), D1 growing scenario 1 (20--120\,RPS ramp, $n{=}1$), D1 stepped scenario 62 (three 400\,s plateaus over 1,200\,s at 20--120\,RPS, $n{=}1$; Soft HPA rejected at 0.3148\,s dispatch $p_{99}$), and D1 chaotic scenario 1 at 20--120\,RPS with max 2,048 in-flight requests (two HW runs froze the host at \texttt{load1} 106.35) alongside a separate guarded 10--45\,RPS chaotic run capped at 256 in-flight ($n{=}1$).
+During every trial, the runner samples \texttt{/proc/loadavg} (\texttt{load1}), \texttt{/proc/meminfo}, and \texttt{/proc/pressure} every 5\,s. After completion, \texttt{analyze\_runs.py} validates the logs without imputing missing values. On the client side, a run is marked \texttt{REJECT} if the trace SHA-256 hash mismatches, scheduled request counts disagree, request rows are missing, duplicated, or out of time order, the generator drops tasks, or dispatch delay $p_{99}$ exceeds 100\,ms. On the cluster side, a run is marked \texttt{INCONCLUSIVE} if the completion marker is missing, metric files are empty, CPU sample coverage drops below 90\%, inter-sample gaps reach 15\,s, the measurement window is not bracketed by metric timestamps, timestamps are inconsistent, no scaling activity is observed, or more than one controller is active. Failed HTTP requests are separated by exception and status code into \texttt{TimeoutError}, \texttt{ClientOSError} resets, \texttt{ServerDisconnectedError}, and non-200 HTTP responses. Every one of the 155 revision runs and 151 Expansion~v2 runs passed as \texttt{ACCEPT} (one early Phase~C CLI flag typo aborted before traffic began and was re-run).
+
+Our earlier multi-pattern Protocol~B replays run 420\,s (1,200\,s for stepped) demand schedules under the same validator: NASA July 1995 HTTP requests ($n{=}3$ Soft, $n{=}2$ Tuned, $n{=}3$ HW after two Repeat-3 Tuned trials hit 75/84 = 89.3\% CPU coverage), Alibaba v2018 container \texttt{c\_1} (42 irregular samples mapped to 42 $\times$ 10\,s bins at 6.21--120\,RPS, $n{=}1$), D1 on/off scenario 81 (one upward and one downward step up to 120\,RPS, $n{=}1$), D1 growing scenario 1 (20--120\,RPS ramp, $n{=}1$), D1 stepped scenario 62 (three 400\,s plateaus over 1,200\,s at 20--120\,RPS, $n{=}1$; Soft HPA rejected at 0.3148\,s dispatch $p_{99}$), and D1 chaotic scenario 1 at 20--120\,RPS with up to 2,048 in-flight requests (two HW trials froze the host at \texttt{load1} 106.35) paired with a separate guarded 10--45\,RPS chaotic run capped at 256 in-flight ($n{=}1$).
 
 \subsection{Offline and Real-World Forecasting Protocols}
-To evaluate RQ3 offline, we run rolling-origin splits on three datasets: (1) all 600 D1 synthetic scenarios (2,688 train / 672 test at 15\,min cadence) at 15\,min and 60\,min horizons across persistence, 6-sample moving average, fixed HW ($m{=}6$), validation-selected HW ($m{\in}\{6,12,24,48,96\}$), and histogram GBDT (24 lags, 60 trees, 15 leaves); (2) an audit of all 42 released D2 traces and 36 timing summaries; and (3) chronological 60/20/20 splits on 7,938 complete 5-min NASA request bins (5 and 60\,min horizons) and 3,489 consecutive native 10\,s Alibaba timestamps with $\ge 20$ observed containers (10 and 60\,s horizons).
+Offline forecasting runs rolling-origin splits over D1, D2, and raw NASA and Alibaba logs. On all 600 D1 synthetic scenarios (2,688 train and 672 test steps at 15\,min cadence), we evaluate 15\,min and 60\,min horizons for persistence, a 6-sample moving average, fixed Holt--Winters ($m{=}6$), validation-selected Holt--Winters ($m{\in}\{6,12,24,48,96\}$), and histogram GBDT (24 lags, 60 trees, 15 leaves). On D2, we verify the exact arithmetic of all 42 released online traces and 36 timing summaries. On the real-world logs, chronological 60/20/20 splits cover 7,938 complete 5-min NASA request bins (5 and 60\,min horizons) and 3,489 consecutive native 10\,s Alibaba timestamps having at least 20 observed containers (10 and 60\,s horizons).
 
 \subsection{Metrics, SLO-Feasible Efficiency, and Statistics}
-Ready pod-seconds $P$ use trapezoidal integration over actual sample timestamps:
+Ready pod-seconds $P$ use trapezoidal integration over recorded sample timestamps:
 \begin{equation}
 P = \sum_{k=1}^{K-1} \frac{r_k + r_{k+1}}{2}\,(t_{k+1} - t_k), \qquad \mu_{\mathrm{ready}} = \frac{P}{T_{\mathrm{meas}}},
 \end{equation}
-with $r_k$ as \texttt{readyReplicas} at $t_k$. Error rate $E$ uses all scheduled measurement requests; $p_{95}$ latency uses successful HTTP-200 requests only. We report 500\,ms SLO violation rate, hot sample fraction (share of samples with mean pod CPU ${>}160$\,m, i.e., 80\% of the 200\,m request), cost per success, and REI:
+where $r_k$ denotes \texttt{readyReplicas} at $t_k$. Error rate $E$ divides failed requests by all scheduled measurement requests, while $p_{95}$ latency includes successful HTTP-200 responses only. Alongside these, we track the 500\,ms SLO violation rate, hot sample fraction (share of samples with mean pod CPU above 160\,m, or 80\% of the 200\,m request), cost per success, and REI:
 \begin{equation}
 \mathrm{cost/succ} = \frac{P}{N_{\mathrm{succ}}}, \qquad \mathrm{REI} = \frac{1 - E}{\mu_{\mathrm{ready}}}.
 \end{equation}
-Because REI divides success rate by $\mu_{\mathrm{ready}}$, a lightly provisioned controller that drops nearly half its requests ($E{=}47.48\%$) on a tiny replica pool ($\mu_{\mathrm{ready}}{=}1.97$) can still score higher REI than a larger pool with fewer drops. REI therefore measures throughput efficiency per unit capacity rather than SLO compliance. To prevent REI from rewarding unacceptable drop rates, we evaluate \textbf{SLO-feasible efficiency} under explicit error budgets $\epsilon \in \{1\%, 15\%, 20\%, 30\%\}$:
+Dividing $(1-E)$ by $\mu_{\mathrm{ready}}$ creates a known distortion under overload: an under-provisioned controller that drops 47.48\% of requests on a tiny pool ($\mu_{\mathrm{ready}}{=}1.97$) scores higher REI than a larger pool with far fewer drops. To prevent heavy request loss from winning the efficiency column, we apply an SLO-feasibility cutoff across explicit error budgets $\epsilon \in \{1\%, 15\%, 20\%, 30\%\}$:
 \begin{equation}
 \mathrm{REI}_{\epsilon} = \begin{cases} \mathrm{REI}, & \text{if } E \le \epsilon, \\ \text{infeasible}, & \text{otherwise,} \end{cases}
 \end{equation}
-and examine the cost-versus-error Pareto frontier directly.
+and plot the cost-versus-error Pareto frontier directly.
 
-Repeated groups ($n{\ge}3$) use 5,000-resample percentile bootstrap 95\% confidence intervals and Cohen's $d$ (\texttt{analyze\_revision\_campaign.py}). Phase~A ($n{=}5$) and Phase~B ($n{=}3$) \texttt{seasonal\_qos\_300s} trials are independent randomized blocks using the exact same frozen trace, cluster, and reset procedure, so we report both block-level CIs ($n{=}5$, $n{=}3$) and pooled CIs ($n{=}8$). Phase~D and all $n{=}1$ multi-pattern replays, along with NASA Tuned ($n{=}2$), are strictly exploratory observations without significance or generalization claims.
+For groups with $n{\ge}3$, \texttt{analyze\_revision\_campaign.py} computes 5,000-resample percentile bootstrap 95\% confidence intervals and Cohen's $d$. Phase~A ($n{=}5$) and Phase~B ($n{=}3$) \texttt{seasonal\_qos\_300s} runs share the same frozen trace, cluster, and reset procedure as independent randomized blocks, so we report both block-level and pooled ($n{=}8$) intervals. Single-replicate ($n{=}1$) multi-pattern runs, 60/100\,RPS Phase~D points, and NASA Tuned ($n{=}2$) are reported strictly as exploratory observations.
 
 \section{Experimental Results}
-
-\subsection{Phase A: Randomized Seasonal and Burst QoS ($n{=}5$)}
-Table~\ref{tab:phase_a} reports the 300\,s Phase~A runs. On seasonal load (14,984 requests, peak 80\,RPS), every controller finished at 0.00\% errors and $\approx 15$\,ms $p_{95}$ latency. Tuned HPA used $902.0 \pm 39.6$\,pod-s (REI 0.333), beating Soft HPA ($1,239.0 \pm 50.4$\,pod-s, REI 0.242) by 27.2\% and original Holt--Winters ($1,664.5 \pm 222.7$\,pod-s, REI 0.183) by 45.8\%. Retuning Holt--Winters cut capacity to $1,426.5 \pm 161.7$\,pod-s (REI 0.212), still 58.1\% above Tuned HPA. Pooling Phase~A ($n{=}5$) with the identical overlapping seasonal runs in Phase~B ($n{=}3$) yields $n{=}8$ estimates: Tuned HPA 908.7\,pod-s [887.8, 929.1] (REI 0.330), Soft HPA 1,220.6 [1,192.5, 1,252.5] (REI 0.246), retuned HW 1,361.9 [1,260.9, 1,477.2] (REI 0.223), and original HW 1,625.3 [1,508.4, 1,755.3] (REI 0.187), giving Cohen's $d{=}-5.28$ on pod-seconds ($d{=}8.67$ on REI) between Tuned HPA and original HW.
 
 \begin{table*}[!t]
 \caption{Phase A Randomized QoS Campaign (300\,s, $n{=}5$ Per Arm; All Entries Show Mean and 95\% Bootstrap CIs)}
@@ -218,19 +215,19 @@ Seasonal & Tuned HPA & 0.00 [0.00, 0.00] & 0.015 & 0.00 & \textbf{902.0 [873.5, 
 Seasonal & Holt--Winters & 0.00 [0.00, 0.00] & 0.015 & 0.00 & 1664.5 [1497.0, 1832.0] & 0.1111 [0.0999, 0.1223] & 0.183 [0.165, 0.200] \\
 Seasonal & HW retuned & 0.00 [0.00, 0.00] & 0.015 & 0.00 & 1426.5 [1322.0, 1572.0] & 0.0952 [0.0882, 0.1049] & 0.212 [0.193, 0.227] \\
 \midrule
-Burst & Soft HPA & 26.11 [14.15, 37.87] & 3.233 & 38.63 & 906.0 [714.5, 1100.0] & 0.1177 [0.1109, 0.1248] & 0.248 [0.234, 0.263] \\
-Burst & Tuned HPA & 47.48 [40.76, 56.22] & 4.181 & 58.79 & \textbf{591.0 [521.0, 695.5]} & \textbf{0.1104 [0.0972, 0.1253]} & \textbf{0.269 [0.236, 0.300]} \\
-Burst & Holt--Winters & \textbf{12.44 [10.09, 16.09]} & 2.604 & \textbf{20.90} & 2222.0 [2087.0, 2339.5] & 0.2466 [0.2280, 0.2628] & 0.119 [0.111, 0.129] \\
-Burst & HW retuned & 17.92 [14.49, 20.53] & \textbf{2.280} & 25.14 & 1402.5 [1310.0, 1511.5] & 0.1660 [0.1527, 0.1793] & 0.177 [0.163, 0.191] \\
+Burst & Soft HPA & 26.11 [14.15, 37.87] & 3.233 & 38.63 & 906.0 [717.5, 1097.5] & 0.1177 [0.1109, 0.1248] & 0.248 [0.234, 0.263] \\
+Burst & Tuned HPA & 47.48 [40.76, 56.27] & 4.181 & 58.79 & \textbf{591.0 [521.0, 695.5]} & \textbf{0.1104 [0.0972, 0.1253]} & \textbf{0.269 [0.237, 0.300]} \\
+Burst & Holt--Winters & \textbf{12.44 [10.09, 16.17]} & 2.604 & \textbf{20.90} & 2222.0 [2087.0, 2339.5] & 0.2466 [0.2280, 0.2628] & 0.119 [0.111, 0.129] \\
+Burst & HW retuned & 17.92 [14.33, 20.53] & \textbf{2.280} & 25.14 & 1402.5 [1310.0, 1511.5] & 0.1660 [0.1527, 0.1793] & 0.177 [0.162, 0.191] \\
 \bottomrule
 \end{tabular}
 \end{adjustbox}
 \end{table*}
 
-On burst traffic (10,315 requests), error and efficiency rankings diverged. Original Holt--Winters held 7.41 ready pods on average (2,222.0\,pod-s) and cut errors to 12.44\% (500\,ms SLO violations 20.90\%, $p_{95}{=}2.604$\,s). Tuned HPA averaged 1.97 ready pods (591.0\,pod-s) and dropped 47.48\% of requests, while Soft HPA sat at 26.11\% errors and 906.0\,pod-s. Because Tuned HPA's 52.5\% served requests ran on fewer than two pods, it still led REI (0.269 vs.\ 0.119 for HW; $d{=}4.93$ on REI, $d{=}-11.46$ on pod-seconds). Retuned HW cut burst capacity by 36.9\% (1,402.5\,pod-s, REI 0.177, lowest $p_{95}$ at 2.280\,s) with 17.92\% errors. Client concurrency and failure logs illustrate the saturation behavior: in \texttt{seasonal\_qos\_300s} repeat~1 for Tuned HPA, max client in-flight count never exceeded 3 requests and median latency stayed at 9.8\,ms; in \texttt{burst\_qos\_300s} repeat~1 for Holt--Winters, max in-flight reached 362 requests even as median latency remained 10.2\,ms, with 946 \texttt{TimeoutError}, 8 \texttt{ClientOSError} connection resets, and 4 \texttt{ServerDisconnectedError} failures driving the 9.29\% error count. Mean host \texttt{load1} stayed bounded across arms (2.84 HW to 5.44 retuned HW; min available memory fraction $>0.54$ everywhere).
+\subsection{Phase A: Randomized Seasonal and Burst QoS ($n{=}5$)}
+Table~\ref{tab:phase_a} gives the 300\,s Phase~A results. On seasonal load (14,984 requests, 80\,RPS peak), every controller finished at 0.00\% errors and $\approx 15$\,ms $p_{95}$ latency. Tuned HPA used $902.0 \pm 39.6$\,pod-s (REI 0.333), which is 27.2\% below Soft HPA ($1,239.0 \pm 50.4$\,pod-s, REI 0.242) and 45.8\% below original Holt--Winters ($1,664.5 \pm 222.7$\,pod-s, REI 0.183). Retuned Holt--Winters lowered seasonal usage to $1,426.5 \pm 161.7$\,pod-s (REI 0.212), still 58.1\% above Tuned HPA. Pooling Phase~A ($n{=}5$) with the identical seasonal runs in Phase~B ($n{=}3$) gives $n{=}8$ means of 908.7\,pod-s [888.1, 929.1] (REI 0.330) for Tuned HPA, 1,220.6 [1,194.4, 1,252.5] (REI 0.246) for Soft HPA, 1,361.9 [1,263.4, 1,471.2] (REI 0.223) for retuned HW, and 1,625.3 [1,513.1, 1,755.0] (REI 0.187) for original HW ($d{=}-5.28$ on pod-seconds and $d{=}8.67$ on REI between Tuned HPA and original HW).
 
-\subsection{Phase B: One-Factor Ablations ($n{=}3$)}
-Table~\ref{tab:ablation} separates individual parameters on 300\,s seasonal runs (0.00\% errors throughout). Starting from Soft HPA (1,190.0\,pod-s), adding only 300\,s scale-down (1,175.0) or only $+4$ pods/60\,s scale-up (1,185.0) changed capacity by under 1.5\%. Raising the CPU target alone to 70\% dropped usage to 915.0\,pod-s (REI 0.328 [0.317, 0.345]), matching the full Tuned HPA bundle (920.0\,pod-s, REI 0.326; $d{=}-0.19$ vs.\ pooled $n{=}8$). On Holt--Winters, moving the target to 70\% lowered pod-seconds from 1,560.0 to 1,271.7 (REI 0.239), whereas changing only \texttt{seasonalPeriods=8} at 50\% target pushed capacity up to 2,059.2\,pod-s (REI 0.147) because matching the 80\,s wave memorized prior peaks and held up to 10--14 replicas through troughs. Jointly applying 70\% target and \texttt{seasonalPeriods=8} gave 1,254.2\,pod-s (REI 0.241).
+On burst traffic (10,315 requests), error rate and unconstrained REI split sharply. Original Holt--Winters kept 7.41 ready pods on average (2,222.0\,pod-s) and cut errors to 12.44\% (500\,ms SLO violations 20.90\%, $p_{95}{=}2.604$\,s). Tuned HPA averaged 1.97 ready pods (591.0\,pod-s) and dropped 47.48\% of requests; Soft HPA landed in between at 26.11\% errors and 906.0\,pod-s. Because Tuned HPA served its surviving 52.5\% of requests on fewer than two pods, it still recorded the highest raw REI (0.269 vs.\ 0.119 for HW; $d{=}4.93$ on REI, $d{=}-11.46$ on pod-seconds). Retuned HW reduced burst capacity by 36.9\% (1,402.5\,pod-s, REI 0.177, lowest $p_{95}$ at 2.280\,s) at 17.92\% errors. Client concurrency traces show the queue buildup behind those drops: in \texttt{seasonal\_qos\_300s} repeat~1 for Tuned HPA, peak in-flight concurrency stayed at 3 requests with a 9.8\,ms median latency, whereas in \texttt{burst\_qos\_300s} repeat~1 for Holt--Winters, in-flight requests climbed to 362 while median latency stayed at 10.2\,ms, producing 946 \texttt{TimeoutError}, 8 \texttt{ClientOSError}, and 4 \texttt{ServerDisconnectedError} failures (9.29\% errors). Mean host \texttt{load1} remained between 2.84 (HW) and 5.44 (retuned HW), with minimum available memory above 54\% in every run.
 
 \begin{table}[!t]
 \caption{Phase B Seasonal One-Factor Ablations (300\,s, $n{=}3$ Per Arm, 0.00\% Errors, 95\% Bootstrap CIs)}
@@ -258,36 +255,41 @@ HW retuned (70\%, $m{=}8$) & 1254.2 [1105.0, 1342.5] & 0.083 & 0.241 [0.223, 0.2
 \end{adjustbox}
 \end{table}
 
-\subsection{Phase C: Retrospective Static Equal-Capacity Control ($n{=}3$)}
-Phase~C constructs a retrospective oracle-style capacity control by fixing replicas to $\lceil\mu_{\mathrm{ready}}(\mathrm{HW})\rceil$ observed in Phase~A: 6 pods for seasonal and 8 pods for burst (Table~\ref{tab:static}). Because this sizing uses the mean ready count from the same workload trace, it is not an independently deployable baseline; rather, it isolates steady pre-warmed capacity presence from Holt--Winters' dynamic scaling timing. On seasonal traffic, 6 static pods served 100\% of requests at 1,800.0\,pod-s (REI 0.167). On burst traffic, 8 static pods served all 10,315 requests with 0.00\% errors and 0.015\,s $p_{95}$ in 2,400.0\,pod-s, outperforming Holt--Winters on errors (0.00\% vs.\ 12.44\%, $d{=}3.70$), cost per success (0.2327 vs.\ 0.2466), and REI (0.125 vs.\ 0.119). Per-run logs explain why: in \texttt{burst\_qos\_300s} repeat~1, Holt--Winters started at 1 pod, stepped $1{\to}4{\to}8$ between 145\,s and 225\,s, and hit 5 readiness probe failures, 1 liveness failure, and 958 dropped requests during pod startup. Pre-warmed static replicas skipped those readiness gaps on this trace, though static sizing would overprovision quiet periods in general deployments.
+\subsection{Phase B: One-Factor Ablations ($n{=}3$)}
+Table~\ref{tab:ablation} separates each knob on the 300\,s seasonal schedule (0.00\% errors throughout). Relative to Soft HPA (1,190.0\,pod-s), changing only scale-down stabilization to 300\,s (1,175.0) or adding only the $+4$ pods/60\,s scale-up cap (1,185.0) moved capacity by less than 1.5\%. Raising the CPU target alone to 70\% cut capacity to 915.0\,pod-s (REI 0.328 [0.317, 0.345]), virtually identical to the three-knob Tuned HPA bundle (920.0\,pod-s, REI 0.326; $d{=}-0.19$ against pooled $n{=}8$). For Holt--Winters, moving the target to 70\% lowered usage from 1,560.0 to 1,271.7\,pod-s (REI 0.239). Switching only \texttt{seasonalPeriods=8} at the 50\% target pushed pod-seconds up to 2,059.2 (REI 0.147) because the 80\,s seasonal buffer memorized earlier peaks and kept 10--14 replicas alive through troughs. Combining the 70\% target with \texttt{seasonalPeriods=8} dropped capacity to 1,254.2\,pod-s (REI 0.241).
 
 \begin{table}[!t]
-\caption{Phase C Static Equal-Capacity ($n{=}3$) Versus Holt--Winters ($n{=}5$) Over 300\,s}
+\caption{Phase C Retrospective Static Equal-Capacity ($n{=}3$) Versus Phase A Arms ($n{=}5$) Over 300\,s (Mean and 95\% Bootstrap CIs)}
 \label{tab:static}
 \centering
 \scriptsize
-\setlength{\tabcolsep}{2.5pt}
+\setlength{\tabcolsep}{2.2pt}
 \begin{adjustbox}{max width=\columnwidth}
-\begin{tabular}{@{}llrrrrr@{}}
+\begin{tabular}{@{}llrrrr@{}}
 \toprule
-Pattern & Arm & Err.\ (\%) & $p_{95}$ (s) & Pod-s & Cost/succ. & REI \\
+Pattern & Arm & Err.\ (\%) & $p_{95}$ (s) & Pod-s [95\% CI] & REI [95\% CI] \\
 \midrule
-Seasonal & Holt--Winters & 0.00 & 0.015 & 1664.5 & 0.1111 & 0.183 \\
-Seasonal & Static (6 pods) & 0.00 & 0.019 & 1800.0 & 0.1201 & 0.167 \\
-Seasonal & Tuned HPA & 0.00 & 0.015 & \textbf{902.0} & \textbf{0.0602} & \textbf{0.333} \\
+Seas. & Holt--Winters & 0.00 & 0.015 & 1664.5 [1497.0, 1832.0] & 0.183 [0.165, 0.200] \\
+Seas. & Static (6 pods) & 0.00 & 0.019 & 1800.0 [1800.0, 1800.0] & 0.167 [0.167, 0.167] \\
+Seas. & Tuned HPA & 0.00 & 0.015 & \textbf{902.0 [873.5, 933.5]} & \textbf{0.333 [0.322, 0.343]} \\
 \midrule
-Burst & Holt--Winters & 12.44 & 2.604 & 2222.0 & 0.2466 & 0.119 \\
-Burst & Static (8 pods) & \textbf{0.00} & \textbf{0.015} & 2400.0 & \textbf{0.2327} & 0.125 \\
-Burst & Tuned HPA & 47.48 & 4.181 & \textbf{591.0} & \textbf{0.1104} & \textbf{0.269} \\
+Burst & Holt--Winters & 12.44 & 2.604 & 2222.0 [2087.0, 2339.5] & 0.119 [0.111, 0.129] \\
+Burst & Static (8 pods) & \textbf{0.00} & \textbf{0.015} & 2400.0 [2400.0, 2400.0] & 0.125 [0.125, 0.125] \\
+Burst & Tuned HPA & 47.48 & 4.181 & \textbf{591.0 [521.0, 695.5]} & \textbf{0.269 [0.237, 0.300]} \\
 \bottomrule
 \end{tabular}
 \end{adjustbox}
 \end{table}
 
-\subsection{Phase D Load Sweep and Historical Reversal}
-Across seasonal peaks of 40--120\,RPS (Fig.~\ref{fig:sweep}, upgraded to $n{=}3$ at 40, 80, and 120\,RPS; $n{=}1$ exploratory at 60 and 100\,RPS), seasonal error stayed at 0.00\% everywhere ($p_{95}\approx 15$--$17$\,ms). Tuned HPA led REI at every point: 0.464 [0.455, 0.472] at 40\,RPS, 0.404 at 60\,RPS, 0.326 [0.301, 0.339] at 80\,RPS, 0.288 at 100\,RPS, and 0.248 [0.247, 0.250] at 120\,RPS, ahead of Soft HPA (0.357 to 0.174), original HW (0.265 to 0.147), and retuned HW (0.244 to 0.161). On an exploratory burst peak sweep ($n{=}1$, 40--120\,RPS), 40\,RPS cleared at 0.00\% errors across all arms (Tuned HPA 810.0\,pod-s, REI 0.370 vs.\ HW 1,300.0\,pod-s, REI 0.231); SLO onset appeared at 60\,RPS (Tuned HPA 0.02\% errors, HW retuned 0.34\%, Soft HPA 1.32\%, HW 2.28\%), before diverging at 80--120\,RPS where reactive arms dropped 47.1\%--76.8\% of requests while Holt--Winters variants held errors between 17.6\% and 28.5\%.
+\subsection{Phase C: Retrospective Static Equal-Capacity Control ($n{=}3$)}
+Phase~C fixes replicas at $\lceil\mu_{\mathrm{ready}}(\mathrm{HW})\rceil$ taken from Phase~A: 6 pods on seasonal and 8 pods on burst (Table~\ref{tab:static}). Since that pool size is set retrospectively from the same workload trace, Phase~C is an oracle capacity control and not a deployable autoscaler. On seasonal traffic, 6 static pods served all requests at 1,800.0\,pod-s (REI 0.167). On burst traffic, 8 static pods served all 10,315 requests with 0.00\% errors and 0.015\,s $p_{95}$ in 2,400.0\,pod-s, beating Holt--Winters on errors (0.00\% vs.\ 12.44\%, $d{=}3.70$), cost per success (0.2327 vs.\ 0.2466), and REI (0.125 vs.\ 0.119). Pod logs explain the gap: in \texttt{burst\_qos\_300s} repeat~1, Holt--Winters started at 1 pod, scaled $1{\to}4{\to}8$ between 145\,s and 225\,s, and hit 5 readiness probe failures, 1 liveness failure, and 958 dropped requests during startup.
 
-\begin{figure}[!t]
+\subsection{Phase D Load Sweep and Historical Reversal}
+Across seasonal peaks from 40 to 120\,RPS (Fig.~\ref{fig:sweep}, $n{=}3$ at 40, 80, and 120\,RPS; $n{=}1$ exploratory at 60 and 100\,RPS), error rate stayed at 0.00\% for every arm ($p_{95}\approx 15$--$17$\,ms). Tuned HPA led REI at every load point: 0.464 [0.455, 0.472] at 40\,RPS, 0.404 at 60\,RPS, 0.326 [0.301, 0.339] at 80\,RPS, 0.288 at 100\,RPS, and 0.248 [0.247, 0.250] at 120\,RPS. Soft HPA ran from 0.357 down to 0.174, original HW from 0.265 to 0.147, and retuned HW from 0.244 to 0.161. On the exploratory burst peak sweep ($n{=}1$, 40--120\,RPS), 40\,RPS cleared at 0.00\% errors for all arms (Tuned HPA 810.0\,pod-s, REI 0.370 vs.\ HW 1,300.0\,pod-s, REI 0.231). Errors appeared at 60\,RPS (Tuned HPA 0.02\%, HW retuned 0.34\%, Soft HPA 1.32\%, HW 2.28\%) and widened at 80--120\,RPS, where reactive arms dropped 47.1\%--76.8\% of requests while Holt--Winters arms held errors between 17.6\% and 28.5\%.
+
+In the earlier 120\,s capacity-only runs (Protocol~A, $n{=}3$, Fig.~\ref{fig:hist}), Holt--Winters used fewer pod-seconds than Soft HPA on seasonal ($766.80 \pm 39.61$ vs.\ $943.01 \pm 94.07$\,pod-s, $d{=}2.44$) and burst ($728.38 \pm 46.49$ vs.\ $1,088.25 \pm 274.75$\,pod-s, $d{=}1.83$), yet used more than Tuned HPA on both ($583.25 \pm 79.59$, $d{=}-2.92$; and $653.40 \pm 24.74$, $d{=}-2.01$). Tuned HPA ran pods hotter (hot fraction $0.951$ seasonal, $0.806$ burst vs.\ $0.865$ and $0.699$ for HW). A retrospective switch using HW on seasonal and Tuned HPA on burst sums to 1,420.20\,pod-s, 14.84\% above Tuned HPA alone (1,236.65\,pod-s).
+
+\begin{figure}[!b]
 \centering
 \begin{tikzpicture}[font=\scriptsize]
 \begin{scope}
@@ -326,17 +328,12 @@ Across seasonal peaks of 40--120\,RPS (Fig.~\ref{fig:sweep}, upgraded to $n{=}3$
 \label{fig:sweep}
 \end{figure}
 
-In the earlier 120\,s capacity-only runs (Protocol~A, $n{=}3$, Fig.~\ref{fig:hist}), Holt--Winters used less capacity than Soft HPA on both seasonal ($766.80 \pm 39.61$ vs.\ $943.01 \pm 94.07$\,pod-s, $d{=}2.44$) and burst ($728.38 \pm 46.49$ vs.\ $1,088.25 \pm 274.75$\,pod-s, $d{=}1.83$), yet lost to Tuned HPA on both ($583.25 \pm 79.59$, $d{=}-2.92$; and $653.40 \pm 24.74$, $d{=}-2.01$). Tuned HPA ran pods hotter (hot fraction $0.951$ seasonal, $0.806$ burst vs.\ $0.865$ and $0.699$ for HW). A retrospective switch using HW on seasonal and Tuned HPA on burst sums to 1,420.20\,pod-s, 14.84\% above Tuned HPA alone (1,236.65\,pod-s).
-
-\begin{figure}[!t]
+\begin{figure}[!b]
 \centering
 \includegraphics[width=\columnwidth]{figures/fig_historical_pods.pdf}
 \caption{Historical Protocol~A capacity-only runs (120\,s, $n{=}3$). Replacing Soft HPA with Tuned HPA flips Holt--Winters' capacity lead.}
 \label{fig:hist}
 \end{figure}
-
-\subsection{Exploratory Multi-Pattern Replays and Overload Frontier}
-Table~\ref{tab:proto_b} and Figs.~\ref{fig:live_qos}--\ref{fig:nasa_rei} summarize the separate multi-pattern Protocol~B runs. Except for NASA ($n{=}3$ Soft/HW, $n{=}2$ Tuned), all rows are $n{=}1$ exploratory observations and cannot support statistical generalization. On NASA-derived overload, Holt--Winters held 8.28 ready pods (3,479.2\,pod-s) and cut errors to 18.04\% ($p_{95}{=}0.868$\,s) against 44.76\% (Soft) and 37.75\% (Tuned), whereas Tuned HPA led REI (0.286 vs.\ 0.195 Soft and 0.099 HW; two Repeat-3 Tuned attempts missed the 90\% CPU-sample gate at 89.3\%, leaving $n{=}2$). On/off ($n{=}1$) and 1,200\,s stepped ($n{=}1$) showed the same capacity--QoS split: HW cut errors at $+165.9\%$ and $+121.8\%$ pod-seconds respectively (Soft HPA was rejected on stepped at 0.3148\,s dispatch $p_{99}$), though neither accepted controller scaled up in the 60\,s preceding the analyzed upward step. Where traffic stayed serviceable—Alibaba (14,420 requests), growing (30,733 requests), and guarded chaotic 10--45\,RPS (12,532 requests)—all accepted arms reached 0.00\% errors with Tuned HPA leanest on growing and guarded chaotic. Unguarded 20--120\,RPS chaotic load drove Soft HPA to 85.47\% errors and \texttt{load1} 106.35, froze the host twice on HW, and aborted before Tuned HPA.
 
 \begin{table}[!t]
 \caption{Protocol B Multi-Pattern Live Replays (420\,s; Stepped 1,200\,s; NASA Mean $\pm$ SD)}
@@ -376,139 +373,21 @@ Guarded ch. & Holt--Winters & 1 & 0.00 & 0.012 & 1342.5 & 0.1071 \\
 \end{adjustbox}
 \end{table}
 
-\begin{figure}[!t]
+\subsection{Exploratory Multi-Pattern Replays and Overload Frontier}
+Table~\ref{tab:proto_b} and Figs.~\ref{fig:live_qos}--\ref{fig:nasa_rei} list the separate multi-pattern Protocol~B replays. Aside from NASA ($n{=}3$ Soft/HW, $n{=}2$ Tuned), every row is a single-replicate ($n{=}1$) run. On NASA-derived overload, Holt--Winters averaged 8.28 ready pods (3,479.2\,pod-s) and cut errors to 18.04\% ($p_{95}{=}0.868$\,s) against 44.76\% (Soft) and 37.75\% (Tuned), while Tuned HPA led REI (0.286 vs.\ 0.195 Soft and 0.099 HW; two Repeat-3 Tuned attempts finished at 89.3\% CPU coverage, just under the 90\% gate). On/off ($n{=}1$) and 1,200\,s stepped ($n{=}1$) followed the same pattern: HW lowered errors at $+165.9\%$ and $+121.8\%$ pod-seconds (Soft HPA failed the stepped dispatch gate at 0.3148\,s $p_{99}$), and neither accepted controller raised desired replicas during the 60\,s preceding the analyzed upward step. On Alibaba (14,420 requests), growing (30,733 requests), and guarded chaotic 10--45\,RPS (12,532 requests), every accepted arm completed with 0.00\% errors, with Tuned HPA using the fewest pod-seconds on growing and guarded chaotic. Unguarded 20--120\,RPS chaotic load drove Soft HPA to 85.47\% errors and \texttt{load1} 106.35, froze the host twice on HW, and stopped before Tuned HPA ran.
+
+\begin{figure}[!b]
 \centering
 \includegraphics[width=\columnwidth]{figures/fig_live_qos.pdf}
 \caption{Overload-oriented Protocol~B replays: Holt--Winters cuts errors at multi-fold higher pod-seconds. Stepped Soft HPA omitted (rejected).}
 \label{fig:live_qos}
 \end{figure}
 
-\begin{figure}[!t]
+\begin{figure}[!b]
 \centering
 \includegraphics[width=\columnwidth]{figures/fig_nasa_rei.pdf}
 \caption{NASA-derived overload frontier: error minimization (Holt--Winters) and efficiency maximization (Tuned HPA) select different arms.}
 \label{fig:nasa_rei}
-\end{figure}
-
-\subsection{Supporting Offline and Real-World Forecasting Evidence}
-As supporting evidence for RQ3 (rather than a live controller proxy), we summarize rolling-origin forecasts on D1, D2, and raw NASA/Alibaba series (Fig.~\ref{fig:offline}, Table~\ref{tab:forecast}). Across all 600 D1 scenarios (15-minute \texttt{pod\_count} units), persistence won 15\,min mean MAE on burst (1.0375), chaotic (2.6700), growing (0.3659), and stepped (0.6099), while GBDT led seasonal (0.5326) and on/off (5.5859); at 60\,min, burst flipped narrowly to GBDT (2.2975 vs.\ 2.3157). Auditing all 42 D2 traces reproduced the released first-desired-increase deltas within $10^{-9}$\,s and flagged 183 rows where \texttt{readyReplicas} exceeded \texttt{currentReplicas}.
-
-For real-world traces, target definitions and units differ and are never pooled: NASA aggregates 1,891,714 July 1995 HTTP requests~\cite{arlitt1996} into 7,938 complete 5-min request-count bins (split 4,762/1,588/1,588), whereas Alibaba aggregates 2,308,039 container rows~\cite{jiang2020} into 3,489 consecutive native 10\,s mean \texttt{cpu\_util\_percent} points across $\ge 20$ observed containers (split 2,093/698/698). Exponential smoothing beat persistence by 7.64\%--10.29\% MAE on NASA and 23.80\%--23.90\% on Alibaba, while GBDT improved over exponential smoothing by at most 5.49\% (5\,min NASA) and 0.60\% at 60\,min. Nonzero MAPE remained 41.61\%/65.24\% (NASA) and 15.28\%/15.27\% (Alibaba), diverging from the authors' 1.36\%/0.75\% figures due to differing targets, subsets, splits, and horizons.
-
-\subsection{Target Sensitivity, Matched Floor, and Burst Pareto Frontier}
-To address target-utilization sensitivity and isolate forecast timing from extra capacity, we ran a 62-run randomized supplement (Phases~E and F; all 155/155 campaign runs accepted). Table~\ref{tab:r1_supp} summarizes the 50\%--80\% HPA target sweep and the matched minimum-replica burst controls ($R_{\min}{=}5$ and $R_{\min}{=}7$, sized to match retuned HW's 4.67 and original HW's 7.41 mean ready pods).
-
-\begin{table*}[!t]
-\caption{HPA Target Sensitivity (50--80\%) and Matched-Floor Burst Controls (300\,s, Mean and 95\% Bootstrap CIs)}
-\label{tab:r1_supp}
-\centering
-\scriptsize
-\setlength{\tabcolsep}{4pt}
-\begin{adjustbox}{max width=\textwidth}
-\begin{tabular}{@{}llrrrr@{}}
-\toprule
-Pattern & Arm ($n$) & Err.\ (\%) [95\% CI] & Pod-s [95\% CI] & Hot & REI [95\% CI] \\
-\midrule
-Seas. & HPA 50\% (8) & 0.00 [0.00, 0.00] & 1220.6 [1194.4, 1252.5] & 0.087 & 0.246 [0.240, 0.251] \\
-Seas. & HPA 60\% (3) & 0.00 [0.00, 0.00] & 1089.2 [1072.5, 1107.5] & 0.083 & 0.275 [0.271, 0.280] \\
-Seas. & HPA 70\% (8) & 0.00 [0.00, 0.00] & 908.7 [887.8, 929.1] & 0.281 & 0.330 [0.323, 0.338] \\
-Seas. & HPA 80\% (3) & 0.00 [0.00, 0.00] & \textbf{856.7 [835.0, 900.0]} & 0.572 & \textbf{0.351 [0.333, 0.359]} \\
-\midrule
-Burst & HPA 60\% (3) & 53.17 [45.90, 58.32] & 498.3 [465.0, 545.0] & 0.533 & 0.281 [0.258, 0.298] \\
-Burst & HPA 70\% (5) & 47.48 [40.76, 56.27] & 591.0 [521.0, 695.5] & 0.496 & 0.269 [0.237, 0.300] \\
-Burst & HPA 80\% (3) & 45.58 [39.32, 49.65] & 627.5 [392.5, 827.5] & 0.446 & 0.282 [0.220, 0.399] \\
-Burst & HPA min5 (3) & \textbf{0.00 [0.00, 0.00]} & \textbf{1500.0 [1500.0, 1500.0]} & 0.000 & \textbf{0.200 [0.200, 0.200]} \\
-Burst & HPA min7 (3) & \textbf{0.00 [0.00, 0.00]} & 2100.0 [2100.0, 2100.0] & 0.000 & 0.143 [0.143, 0.143] \\
-\bottomrule
-\end{tabular}
-\end{adjustbox}
-\end{table*}
-
-On seasonal traffic, moving from 60\% to 70\% cuts capacity by 180.5\,pod-s while raising hot-sample fraction from 0.083 to 0.281; moving further from 70\% to 80\% saves only 52.0\,pod-s while doubling hot-sample saturation to 0.572, confirming 70\% as a balanced capacity--saturation knee for this workload. On burst traffic, however, all $R_{\min}{=}1$ tuned targets (60\%--80\%) dropped 45.6\%--53.2\% of requests because bounded scale-up cannot outrun the initial spike. Raising the reactive floor directly flips the burst comparison: \texttt{hpa\_tuned\_min5} ($1,500.0$\,pod-s, REI $0.200$, $p_{95}{=}0.016$\,s) and \texttt{hpa\_tuned\_min7} ($2,100.0$\,pod-s, REI $0.143$, $p_{95}{=}0.016$\,s) both achieved 0.00\% burst errors, Pareto-dominating retuned HW (17.92\% errors, 1,402.5\,pod-s, REI 0.177) and original HW (12.44\% errors, 2,222.0\,pod-s, REI 0.119) as well as the oracle 8-pod static floor (2,400.0\,pod-s). Fig.~\ref{fig:pareto} plots the resulting burst cost-versus-error Pareto frontier: under any SLO error budget $\epsilon \le 20\%$, \texttt{hpa\_tuned\_min5} is the most efficient feasible arm ($\mathrm{REI}_{\epsilon}{=}0.200$).
-
-\begin{figure}[!t]
-\centering
-\begin{tikzpicture}[font=\scriptsize]
-\begin{scope}
-  % x: pod-seconds 400..2500 -> x = (pods-400)/2100 * 5.0 + 0.2
-  % y: error % 0..60 -> y = err/60 * 2.6
-  \draw[->] (0,0) -- (5.4,0) node[right] {\tiny Pod-seconds};
-  \draw[->] (0,0) -- (0,2.8) node[above] {\tiny Error (\%)};
-  \foreach \p/\x in {500/0.44, 1000/1.63, 1500/2.82, 2000/4.01, 2500/5.20} {
-    \draw (\x,0) -- (\x,-0.06) node[below] {\tiny \p};
-  }
-  \foreach \e/\y in {0/0.0, 15/0.65, 30/1.30, 45/1.95, 60/2.60} {
-    \draw (0,\y) -- (-0.06,\y) node[left] {\tiny \e};
-    \draw[gray!20, very thin] (0,\y) -- (5.2,\y);
-  }
-  % SLO budget line epsilon = 15%
-  \draw[dashed, red!60!black] (0,0.65) -- (5.2,0.65) node[above right, pos=0.02] {\tiny $\epsilon=15\%$ SLO};
-  % Pareto frontier: HPA60(498,53.2) -> Tuned70(591,47.5) -> Soft50(906,26.1) -> Min5(1500,0)
-  \draw[thick, gray!70] (0.43,2.30) -- (0.65,2.06) -- (1.40,1.13) -- (2.82,0.0);
-  % Points
-  \fill[blue!70!black] (0.43,2.30) circle (1.7pt) node[above right] {\tiny 60\%};
-  \fill[green!55!black] (0.65,2.06) circle (1.7pt) node[right] {\tiny 70\%};
-  \fill[blue!50!cyan] (0.74,1.97) circle (1.7pt) node[below right] {\tiny 80\%};
-  \fill[blue!60] (1.40,1.13) circle (1.7pt) node[above right] {\tiny Soft 50\%};
-  \fill[red!70!black] (2.59,0.78) rectangle +(-1.5pt,-1.5pt) +(1.5pt,1.5pt) node[above] {\tiny HW ret.};
-  \fill[green!60!black] (2.82,0.0) circle (2.0pt) node[above right] {\tiny Min5};
-  \fill[green!40!black] (4.25,0.0) circle (1.7pt) node[above] {\tiny Min7};
-  \fill[red!70!black] (4.54,0.54) rectangle +(-1.5pt,-1.5pt) +(1.5pt,1.5pt) node[above=3pt] {\tiny HW orig.};
-  \fill[black] (4.96,0.0) circle (1.7pt) node[above] {\tiny Stat.8};
-\end{scope}
-\end{tikzpicture}
-\caption{Burst cost-versus-error Pareto frontier (300\,s, $n{=}3$--$5$). \texttt{hpa\_tuned\_min5} Pareto-dominates both Holt--Winters arms and the 8-pod static pool.}
-\label{fig:pareto}
-\end{figure}
-
-\subsection{Cadence Control, Linear PHPA, Azure 2024, and Composite Replays}
-Table~\ref{tab:exp_v2} summarizes the 151-run expansion campaign (all 151/151 runs accepted). Matching PHPA's sync cadence to HPA (\texttt{syncPeriod=15000}\,ms, $n{=}5$) slightly lowered Holt--Winters capacity on seasonal (1,546.5\,pod-s vs.\ 1,664.5 at 10\,s; retuned 1,143.5 vs.\ 1,426.5) and burst (1,685.0 vs.\ 2,222.0\,pod-s) while leaving burst error rates nearly unchanged (14.49\% and 18.44\%), confirming that Holt--Winters' burst behavior is not merely a 10\,s polling artifact and still loses on REI to Tuned HPA on seasonal traffic. Evaluating \texttt{jthomperoo}'s native \texttt{Linear} PHPA ($n{=}5$) eliminated burst errors completely (0.00\% at $p_{95}{=}0.016$\,s across 300\,s burst and 60/80\,RPS burst sweeps), yet required 2,132.5\,pod-s at 70\% target (REI 0.143)---42.2\% more capacity than \texttt{hpa\_tuned\_min5} (1,500.0\,pod-s, REI 0.200) for the same 0.00\% error rate.
-
-On modern 2024 Azure LLM Inference replays ($n{=}3$), \texttt{calibrated\_hpa} led REI on both the diurnal regime (0.00\% errors, 937.5\,pod-s, REI 0.323) and the bursty regime (0.05\% errors, 1,153.3\,pod-s, REI 0.261), while \texttt{hpa\_tuned\_min5} (1,500.0\,pod-s), retuned HW (1,651.7\,pod-s), and Linear 70\% (2,140.8\,pod-s) cleared the bursty regime at 0.00\% errors. Across the 30\,min composite multi-regime schedule ($n{=}2$), however, holding $R_{\min}{=}5$ through quiet valleys inflated cost to 9,170.0\,pod-s (0.00\% errors, REI 0.196) versus 6,110.0\,pod-s for \texttt{calibrated\_hpa} (0.93\% errors, REI 0.292) and 11,162.5\,pod-s for Linear 70\% (0.005\% errors, REI 0.161). In addition, the $n{=}2$ burst sweep repeats confirmed 0.00\% errors at 40\,RPS across all arms, SLO onset at 60\,RPS (0.32\%--5.62\% errors), and 44.6\%--76.7\% reactive drops at 80--120\,RPS versus 15.5\%--31.6\% for Holt--Winters.
-
-\begin{table}[!t]
-\caption{Expansion v2 Summary (151 Accepted Runs: Cadence 15\,s, Linear PHPA, Azure 2024 LLM, and 30\,min Composite)}
-\label{tab:exp_v2}
-\centering
-\scriptsize
-\setlength{\tabcolsep}{2.5pt}
-\begin{adjustbox}{max width=\columnwidth}
-\begin{tabular}{@{}llrrrr@{}}
-\toprule
-Workload & Arm ($n$) & Err.\ (\%) & $p_{95}$ (s) & Pod-s & REI \\
-\midrule
-Seasonal (300\,s) & HW 15\,s (5) & 0.00 & 0.016 & 1546.5 & 0.194 \\
-Seasonal (300\,s) & HW ret.\ 15\,s (5) & 0.00 & 0.016 & 1143.5 & 0.263 \\
-Seasonal (300\,s) & Linear 70\% (5) & 0.00 & 0.016 & 1539.5 & 0.195 \\
-\midrule
-Burst (300\,s) & HW 15\,s (5) & 14.49 & 2.282 & 1685.0 & 0.155 \\
-Burst (300\,s) & HW ret.\ 15\,s (5) & 18.44 & 1.777 & 1263.5 & 0.195 \\
-Burst (300\,s) & Linear 50\% (5) & \textbf{0.00} & \textbf{0.016} & 2748.5 & 0.109 \\
-Burst (300\,s) & Linear 70\% (5) & \textbf{0.00} & \textbf{0.016} & 2132.5 & 0.143 \\
-\midrule
-Azure LLM Diurnal & Tuned 70\% (3) & 0.00 & 0.016 & \textbf{937.5} & \textbf{0.323} \\
-Azure LLM Diurnal & HW retuned (3) & 0.00 & 0.016 & 1280.0 & 0.255 \\
-Azure LLM Diurnal & Linear 70\% (3) & 0.00 & 0.016 & 1680.0 & 0.180 \\
-\midrule
-Azure LLM Burst & Tuned 70\% (3) & 0.05 & 0.087 & \textbf{1153.3} & \textbf{0.261} \\
-Azure LLM Burst & HPA min5 (3) & \textbf{0.00} & \textbf{0.016} & 1500.0 & 0.200 \\
-Azure LLM Burst & HW retuned (3) & \textbf{0.00} & \textbf{0.016} & 1651.7 & 0.183 \\
-Azure LLM Burst & Linear 70\% (3) & \textbf{0.00} & \textbf{0.016} & 2140.8 & 0.143 \\
-\midrule
-Composite (30\,min) & Tuned 70\% (2) & 0.93 & 0.015 & \textbf{6110.0} & \textbf{0.292} \\
-Composite (30\,min) & HW retuned (2) & 1.07 & 0.016 & 8313.7 & 0.214 \\
-Composite (30\,min) & HPA min5 (2) & \textbf{0.00} & \textbf{0.013} & 9170.0 & 0.196 \\
-Composite (30\,min) & Linear 70\% (2) & 0.005 & 0.015 & 11162.5 & 0.161 \\
-\bottomrule
-\end{tabular}
-\end{adjustbox}
-\end{table}
-
-\begin{figure}[!t]
-\centering
-\includegraphics[width=\columnwidth]{figures/fig_offline_mae.pdf}
-\caption{Lowest mean 15-minute MAE across all 600 D1 scenarios (100 per pattern). Naive persistence leads four of six patterns.}
-\label{fig:offline}
 \end{figure}
 
 \begin{table}[!t]
@@ -538,33 +417,147 @@ Alibaba CPU\% & 60\,s & GBDT & 1.727 & 2.133 & 14.52 & 1.785 \\
 \end{adjustbox}
 \end{table}
 
+\subsection{Supporting Offline and Real-World Forecasting Evidence}
+Table~\ref{tab:forecast} and Fig.~\ref{fig:offline} report the offline rolling-origin splits for RQ3. Across all 600 D1 scenarios (15-minute \texttt{pod\_count} units), persistence posted the lowest 15\,min mean MAE on burst (1.0375), chaotic (2.6700), growing (0.3659), and stepped (0.6099), while GBDT led seasonal (0.5326) and on/off (5.5859). At 60\,min, burst shifted narrowly to GBDT (2.2975 vs.\ 2.3157). Auditing all 42 D2 traces matched the published first-desired-increase deltas within $10^{-9}$\,s and flagged 183 rows where \texttt{readyReplicas} exceeded \texttt{currentReplicas}.
+
+The two real-world forecasting targets use different units and are evaluated separately. NASA aggregates 1,891,714 July 1995 HTTP requests~\cite{arlitt1996} into 7,938 complete 5-min request-count bins (4,762/1,588/1,588 split). Alibaba aggregates 2,308,039 container rows~\cite{jiang2020} into 3,489 consecutive native 10\,s mean \texttt{cpu\_util\_percent} points across $\ge 20$ observed containers (2,093/698/698 split). Exponential smoothing beat persistence by 7.64\%--10.29\% MAE on NASA and 23.80\%--23.90\% on Alibaba; GBDT beat exponential smoothing by at most 5.49\% on 5\,min NASA and 0.60\% at 60\,min. Nonzero MAPE stood at 41.61\%/65.24\% (NASA) and 15.28\%/15.27\% (Alibaba), far from the base paper's 1.36\%/0.75\% because the targets, subsets, splits, and horizons differ.
+
+\begin{figure}[!b]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig_offline_mae.pdf}
+\caption{Lowest mean 15-minute MAE across all 600 D1 scenarios (100 per pattern). Naive persistence leads four of six patterns.}
+\label{fig:offline}
+\end{figure}
+
+\begin{table}[!t]
+\caption{HPA Target Sensitivity (50--80\%), Matched-Floor Burst Controls, and SLO-Feasible $\mathrm{REI}_{20\%}$ (300\,s, Mean and 95\% CIs)}
+\label{tab:r1_supp}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{2.0pt}
+\begin{adjustbox}{max width=\columnwidth}
+\begin{tabular}{@{}llrrrrr@{}}
+\toprule
+Pat. & Arm ($n$) & Err.\ (\%) [95\% CI] & Pod-s [95\% CI] & Hot & REI [95\% CI] & $\mathrm{REI}_{20\%}$ \\
+\midrule
+Seas. & HPA 50\% (8) & 0.00 [0.00, 0.00] & 1220.6 [1194.4, 1252.5] & 0.087 & 0.246 [0.240, 0.251] & 0.246 \\
+Seas. & HPA 60\% (3) & 0.00 [0.00, 0.00] & 1089.2 [1072.5, 1107.5] & 0.083 & 0.275 [0.271, 0.280] & 0.275 \\
+Seas. & HPA 70\% (8) & 0.00 [0.00, 0.00] & 908.7 [888.1, 929.1] & 0.281 & 0.330 [0.323, 0.338] & 0.330 \\
+Seas. & HPA 80\% (3) & 0.00 [0.00, 0.00] & \textbf{856.7 [835.0, 900.0]} & 0.572 & \textbf{0.351 [0.333, 0.359]} & \textbf{0.351} \\
+\midrule
+Burst & HPA 60\% (3) & 53.17 [45.90, 58.32] & 498.3 [465.0, 545.0] & 0.533 & 0.281 [0.258, 0.298] & infeas. \\
+Burst & HPA 70\% (5) & 47.48 [40.76, 56.27] & 591.0 [521.0, 695.5] & 0.496 & 0.269 [0.237, 0.300] & infeas. \\
+Burst & HPA 80\% (3) & 45.58 [39.32, 49.65] & 627.5 [392.5, 827.5] & 0.446 & 0.282 [0.220, 0.399] & infeas. \\
+Burst & HPA min5 (3) & \textbf{0.00 [0.00, 0.00]} & \textbf{1500.0 [1500.0, 1500.0]} & 0.000 & \textbf{0.200 [0.200, 0.200]} & \textbf{0.200} \\
+Burst & HPA min7 (3) & \textbf{0.00 [0.00, 0.00]} & 2100.0 [2100.0, 2100.0] & 0.000 & 0.143 [0.143, 0.143] & 0.143 \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}
+
+\subsection{Target Sensitivity, Matched Floor, and Burst Pareto Frontier}
+Phases~E and F added 62 randomized runs (155/155 accepted in the revision campaign) to sweep HPA target utilization from 50\% to 80\% and test matched-floor reactive arms on burst traffic ($R_{\min}{=}5$ and $R_{\min}{=}7$, matching retuned HW's 4.67 and original HW's 7.41 mean ready pods). Table~\ref{tab:r1_supp} lists the outcomes.
+
+On seasonal runs, raising the HPA target from 60\% to 70\% saved 180.5\,pod-s and lifted the hot-sample fraction from 0.083 to 0.281. Moving from 70\% to 80\% saved only 52.0\,pod-s while doubling hot-sample saturation to 0.572. On burst runs, every $R_{\min}{=}1$ tuned target (60\%--80\%) dropped 45.6\%--53.2\% of requests because bounded scale-up could not catch the spike. Adding a matched replica floor reversed that result: \texttt{hpa\_tuned\_min5} ($1,500.0$\,pod-s, REI $0.200$, $p_{95}{=}0.016$\,s) and \texttt{hpa\_tuned\_min7} ($2,100.0$\,pod-s, REI $0.143$, $p_{95}{=}0.016$\,s) both finished with 0.00\% burst errors. Both arms beat retuned HW (17.92\% errors, 1,402.5\,pod-s, REI 0.177), original HW (12.44\% errors, 2,222.0\,pod-s, REI 0.119), and the 8-pod static pool (2,400.0\,pod-s) on REI and error rate. In the burst cost-versus-error Pareto frontier (Fig.~\ref{fig:pareto}), \texttt{hpa\_tuned\_min5} is the highest-REI feasible controller for any error budget $\epsilon \le 20\%$ ($\mathrm{REI}_{\epsilon}{=}0.200$).
+
+\begin{figure}[!b]
+\centering
+\begin{tikzpicture}[font=\scriptsize]
+\begin{scope}
+  \draw[->] (0,0) -- (5.4,0) node[right] {\tiny Pod-seconds};
+  \draw[->] (0,0) -- (0,2.8) node[above] {\tiny Error (\%)};
+  \foreach \p/\x in {500/0.44, 1000/1.63, 1500/2.82, 2000/4.01, 2500/5.20} {
+    \draw (\x,0) -- (\x,-0.06) node[below] {\tiny \p};
+  }
+  \foreach \e/\y in {0/0.0, 15/0.65, 30/1.30, 45/1.95, 60/2.60} {
+    \draw (0,\y) -- (-0.06,\y) node[left] {\tiny \e};
+    \draw[gray!20, very thin] (0,\y) -- (5.2,\y);
+  }
+  \draw[dashed, red!60!black] (0,0.65) -- (5.2,0.65) node[above right, pos=0.02] {\tiny $\epsilon=15\%$ SLO};
+  \draw[thick, gray!70] (0.43,2.30) -- (0.65,2.06) -- (1.40,1.13) -- (2.82,0.0);
+  \fill[blue!70!black] (0.43,2.30) circle (1.7pt) node[above right, xshift=-1pt, yshift=1pt] {\tiny 60\%};
+  \fill[green!55!black] (0.65,2.06) circle (1.7pt) node[right, xshift=1pt] {\tiny 70\%};
+  \fill[blue!50!cyan] (0.74,1.97) circle (1.7pt) node[below left, xshift=1pt, yshift=-1pt] {\tiny 80\%};
+  \fill[blue!60] (1.40,1.13) circle (1.7pt) node[above right] {\tiny Soft 50\%};
+  \fill[red!70!black] (2.59,0.78) rectangle +(-1.5pt,-1.5pt) +(1.5pt,1.5pt) node[above] {\tiny HW ret.};
+  \fill[green!60!black] (2.82,0.0) circle (2.0pt) node[above right] {\tiny Min5};
+  \fill[green!40!black] (4.25,0.0) circle (1.7pt) node[above] {\tiny Min7};
+  \fill[red!70!black] (4.54,0.54) rectangle +(-1.5pt,-1.5pt) +(1.5pt,1.5pt) node[above=3pt] {\tiny HW orig.};
+  \fill[black] (4.96,0.0) circle (1.7pt) node[above] {\tiny Stat.8};
+\end{scope}
+\end{tikzpicture}
+\caption{Burst cost-versus-error Pareto frontier (300\,s, $n{=}3$--$5$). \texttt{hpa\_tuned\_min5} Pareto-dominates both Holt--Winters arms and the 8-pod static pool.}
+\label{fig:pareto}
+\end{figure}
+
+\begin{table}[!t]
+\caption{Expansion v2 Summary (151 Accepted Runs; Mean and 95\% Bootstrap CIs for $n{\ge}3$; Composite $n{=}2$ Exploratory)}
+\label{tab:exp_v2}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{2.0pt}
+\begin{adjustbox}{max width=\columnwidth}
+\begin{tabular}{@{}llrrrr@{}}
+\toprule
+Workload & Arm ($n$) & Err.\ (\%) & $p_{95}$ & Pod-s [95\% CI] & REI [95\% CI] \\
+\midrule
+Seas.\ (300\,s) & HW 15\,s (5) & 0.00 & 0.016 & 1546.5 [1495.5, 1581.5] & 0.194 [0.190, 0.201] \\
+Seas.\ (300\,s) & HW ret.\ 15\,s (5) & 0.00 & 0.016 & 1143.5 [1085.5, 1216.5] & 0.263 [0.248, 0.276] \\
+Seas.\ (300\,s) & Linear 70\% (5) & 0.00 & 0.016 & 1539.5 [1475.0, 1586.5] & 0.195 [0.189, 0.204] \\
+\midrule
+Burst (300\,s) & HW 15\,s (5) & 14.49 & 2.282 & 1685.0 [1495.6, 1911.0] & 0.155 [0.136, 0.176] \\
+Burst (300\,s) & HW ret.\ 15\,s (5) & 18.44 & 1.777 & 1263.5 [1170.5, 1330.0] & 0.195 [0.182, 0.211] \\
+Burst (300\,s) & Linear 50\% (5) & \textbf{0.00} & \textbf{0.016} & 2748.5 [2726.5, 2772.5] & 0.109 [0.108, 0.110] \\
+Burst (300\,s) & Linear 70\% (5) & \textbf{0.00} & \textbf{0.016} & 2132.5 [1918.0, 2443.5] & 0.143 [0.125, 0.156] \\
+\midrule
+Azure Diurnal & Tuned 70\% (3) & 0.00 & 0.016 & \textbf{937.5 [817.5, 997.5]} & \textbf{0.323 [0.301, 0.367]} \\
+Azure Diurnal & HW retuned (3) & 0.00 & 0.016 & 1280.0 [822.5, 1615.0] & 0.255 [0.186, 0.365] \\
+Azure Diurnal & Linear 70\% (3) & 0.00 & 0.016 & 1680.0 [1590.0, 1860.0] & 0.180 [0.161, 0.189] \\
+\midrule
+Azure Burst & Tuned 70\% (3) & 0.05 & 0.087 & \textbf{1153.3 [1080.0, 1260.0]} & \textbf{0.261 [0.238, 0.277]} \\
+Azure Burst & HPA min5 (3) & \textbf{0.00} & \textbf{0.016} & 1500.0 [1500.0, 1500.0] & 0.200 [0.200, 0.200] \\
+Azure Burst & HW retuned (3) & \textbf{0.00} & \textbf{0.016} & 1651.7 [1557.5, 1822.5] & 0.183 [0.165, 0.193] \\
+Azure Burst & Linear 70\% (3) & \textbf{0.00} & \textbf{0.016} & 2140.8 [1820.0, 2552.5] & 0.143 [0.118, 0.165] \\
+\midrule
+Comp.\ (30\,m) & Tuned 70\% (2) & 0.93 & 0.015 & \textbf{6110.0} & \textbf{0.292} \\
+Comp.\ (30\,m) & HW retuned (2) & 1.07 & 0.016 & 8313.7 & 0.214 \\
+Comp.\ (30\,m) & HPA min5 (2) & \textbf{0.00} & \textbf{0.013} & 9170.0 & 0.196 \\
+Comp.\ (30\,m) & Linear 70\% (2) & 0.005 & 0.015 & 11162.5 & 0.161 \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}
+
+\subsection{Cadence Control, Linear PHPA, Azure 2024, and Composite Replays}
+Table~\ref{tab:exp_v2} summarizes the 151 accepted runs in Expansion~v2. Matching PHPA's sync period to HPA (\texttt{syncPeriod=15000}\,ms, $n{=}5$) trimmed Holt--Winters capacity slightly on seasonal (1,546.5\,pod-s vs.\ 1,664.5 at 10\,s; retuned 1,143.5 vs.\ 1,426.5) and burst (1,685.0 vs.\ 2,222.0\,pod-s), with burst errors remaining close to 10\,s PHPA (14.49\% and 18.44\%). On the same burst traces, \texttt{jthomperoo}'s native \texttt{Linear} PHPA ($n{=}5$) reached 0.00\% errors ($p_{95}{=}0.016$\,s across 300\,s burst and 60/80\,RPS burst sweeps), but spent 2,132.5\,pod-s at the 70\% target (REI 0.143), or 42.2\% more capacity than \texttt{hpa\_tuned\_min5} (1,500.0\,pod-s, REI 0.200).
+
+On the 2024 Azure LLM Inference traces ($n{=}3$), \texttt{calibrated\_hpa} posted the highest mean REI on both the diurnal window (0.00\% errors, 937.5\,pod-s, REI 0.323 [0.301, 0.367], though its CI overlaps high-variance retuned HW at [0.186, 0.365]) and the bursty window (0.05\% errors, 1,153.3\,pod-s, REI 0.261 [0.238, 0.277]), while \texttt{hpa\_tuned\_min5} (1,500.0\,pod-s), retuned HW (1,651.7\,pod-s), and Linear 70\% (2,140.8\,pod-s) served the bursty trace with 0.00\% errors. Across the 30\,min composite multi-regime schedule ($n{=}2$), keeping $R_{\min}{=}5$ through quiet valleys pushed capacity to 9,170.0\,pod-s (0.00\% errors, REI 0.196), compared with 6,110.0\,pod-s for \texttt{calibrated\_hpa} (0.93\% errors, REI 0.292) and 11,162.5\,pod-s for Linear 70\% (0.005\% errors, REI 0.161). The $n{=}2$ burst sweep repeats confirmed 0.00\% errors at 40\,RPS across all arms, error onset at 60\,RPS (0.32\%--5.62\%), and 44.6\%--76.7\% reactive drops at 80--120\,RPS versus 15.5\%--31.6\% for Holt--Winters.
+
 \section{Discussion}
 
-\subsection{Why One Reactive Knob Flips the Seasonal Capacity Story}
-A 50\% CPU target instructs Kubernetes HPA to maintain roughly two pods of capacity for every pod's worth of CPU demand. On the tested 300\,s seasonal workload, raising \texttt{averageUtilization} to 70\% alone (\texttt{hpa\_target70\_only}) dropped seasonal capacity from 1,190.0 to 915.0\,pod-s, virtually matching the 920.0\,pod-s of the full Tuned HPA arm, whereas 300\,s stabilization and $+4$/60\,s rate limits individually shifted seasonal pod-seconds by less than 1.5\%. This ablation attribution is specific to the tested seasonal shape; under burst stress, rate caps and utilization targets interact differently, and increasing the target raises pod saturation (hot fraction 0.217 vs.\ 0.117 on seasonal; 0.496 vs.\ 0.314 on burst). Under moderate cyclic demand, Holt--Winters' apparent capacity advantage over a 50\% baseline comes from comparing against a loose reactive threshold rather than superior predictive skill.
+\subsection{Reactive Target Calibration and Saturation Tradeoffs}
+Setting HPA's CPU target to 50\% forces the controller to hold roughly two pods of requested CPU for every pod's worth of actual demand. On our 300\,s seasonal runs, changing only \texttt{averageUtilization} to 70\% (\texttt{hpa\_target70\_only}) brought pod-seconds down from 1,190.0 to 915.0, matching the full Tuned HPA bundle at 920.0\,pod-s. By comparison, extending scale-down stabilization to 300\,s alone or adding the $+4$/60\,s scale-up cap alone moved seasonal capacity by under 1.5\%. That single-knob dominance is specific to smooth cyclic demand: under burst load, scale-up caps directly throttle recovery, and higher utilization targets push more samples past 80\% CPU request (hot fraction 0.217 vs.\ 0.117 on seasonal; 0.496 vs.\ 0.314 on burst).
 
-\subsection{Error Minimization Versus Efficiency Under Overload}
-Once bursts or trace surges exhaust pod headroom, raw error rates and unconstrained REI point to opposite controllers. Holt--Winters cut Phase~A burst errors from 47.48\% (Tuned HPA) down to 12.44\% and NASA errors from 37.75\% to 18.04\%, at 3.76$\times$ and 3.80$\times$ Tuned HPA's pod-seconds. Tuned HPA kept the highest unconstrained REI (0.269 burst, 0.286 NASA) solely because its remaining served requests ran on tightly packed replicas. Under SLO-feasible efficiency $\mathrm{REI}_{\epsilon}$, Tuned HPA ($R_{\min}{=}1$) is infeasible for any error budget $\epsilon \le 45\%$ on burst, whereas \texttt{hpa\_tuned\_min5} ($\mathrm{REI}{=}0.200$, 0.00\% errors) is the most efficient feasible arm for every budget $\epsilon \in \{1\%, 5\%, 15\%, 20\%\}$, dominating both retuned Holt--Winters ($\mathrm{REI}{=}0.177$, 17.92\% errors) and original Holt--Winters ($\mathrm{REI}{=}0.119$, 12.44\% errors). Reporting the cost--error Pareto frontier (Fig.~\ref{fig:pareto}) alongside $\mathrm{REI}_{\epsilon}$ prevents a ratio metric from rewarding severe request loss.
+The 50\%--80\% sensitivity sweep shows why 70\% works as a practical calibration point on this CPU-bound service. Moving from 60\% to 70\% cuts 180.5\,pod-s on seasonal load while keeping hot-sample saturation at 0.281. Pushing to 80\% recovers only 52.0\,pod-s more and doubles hot-sample saturation to 0.572, leaving very little headroom before request queueing begins. On serviceable seasonal, growing, and diurnal Azure LLM traces, comparing Holt--Winters against a 50\% HPA gives the forecaster an easy capacity win that disappears once the reactive target is set to 70\%.
 
-\subsection{Oracle Static Capacity and Matched Reactive Floors}
-Phase~C and Phase~E/F separate dynamic prediction from steady replica presence. Holding 8 static pods across the 300\,s burst window matched Holt--Winters' mean footprint (2,400.0 vs.\ 2,222.0\,pod-s) and wiped out errors completely (0.00\% vs.\ 12.44\%, higher REI 0.125 vs.\ 0.119), while \texttt{hpa\_tuned\_min5} and \texttt{hpa\_tuned\_min7} achieved 0.00\% burst errors at even lower cost (1,500.0 and 2,100.0\,pod-s). Because 8 static pods is an oracle-style retrospective control sized from the same trace, it is not a deployable baseline; in production, static peak sizing wastes capacity during quiet intervals. Together with the matched-floor reactive runs, however, it isolates cold-start readiness delay: reactive and additive Holt--Winters controllers scale from $R_{\min}{=}1$ only after traffic starts climbing, so newly scheduled pods spend 5\,s+ clearing readiness probes while requests time out.
+\subsection{Overload Protection, Cold-Start Lag, and Fixed-Floor Costs}
+Once a spike or sustained surge exhausts pod headroom, raw error rates and unconstrained REI select opposite controllers. On Phase~A burst and NASA overload, Holt--Winters cut errors from 47.48\% to 12.44\% and from 37.75\% to 18.04\%, spending 3.76$\times$ and 3.80$\times$ Tuned HPA's pod-seconds. Tuned HPA kept the highest unconstrained REI (0.269 burst, 0.286 NASA) only because its surviving requests ran on densely packed replicas. Under the SLO-feasible metric $\mathrm{REI}_{\epsilon}$, $R_{\min}{=}1$ Tuned HPA becomes infeasible for any error budget $\epsilon \le 45\%$ on burst, and \texttt{hpa\_tuned\_min5} ($\mathrm{REI}{=}0.200$, 0.00\% errors) takes the top feasible slot for every budget $\epsilon \in \{1\%, 5\%, 15\%, 20\%\}$.
+
+Phases~C, E, and F also show where burst drops actually originate. Holding 8 static pods across the 300\,s burst window used slightly more capacity than Holt--Winters (2,400.0 vs.\ 2,222.0\,pod-s) and cut errors to 0.00\% (REI 0.125 vs.\ 0.119); \texttt{hpa\_tuned\_min5} and \texttt{hpa\_tuned\_min7} cleared the burst with 0.00\% errors at 1,500.0 and 2,100.0\,pod-s. Because the 8-pod static pool uses Phase~A's observed replica mean retrospectively, it serves as an oracle control and not an independent production policy. Together with the matched-floor reactive arms, it points to cold-start readiness delay: any controller scaling out from $R_{\min}{=}1$ after traffic rises loses requests while newly scheduled pods spend 5\,s or more passing readiness probes.
+
+Expansion~v2 fills in two remaining pieces of that mechanism. Slowing PHPA to match HPA's 15\,s sync period kept burst error rates within 2 percentage points of 10\,s PHPA, so faster polling does not explain Holt--Winters' lower burst errors. Switching to \texttt{Linear} PHPA removed burst drops entirely (0.00\%) by extrapolating the ramp aggressively, at 42.2\% more pod-seconds than \texttt{hpa\_tuned\_min5}. Yet fixed floors have a clear failure mode of their own: on the 30\,min composite trace, keeping $R_{\min}{=}5$ through quiet valleys removed the last 0.93\% of errors from $R_{\min}{=}1$ Tuned HPA at the cost of a 50.1\% pod-second penalty (9,170.0 vs.\ 6,110.0\,pod-s). Within our tested single-node, CPU-bound \texttt{php-apache} setup, operators facing tight burst SLOs have to balance retuned predictive scaling against replica-floor waste over quiet periods; multi-node clusters, I/O-bound microservices, and mixed traffic remain outside our tested scope.
 
 \subsection{Offline Forecast Error Versus Live Control}
-Low offline MAE does not guarantee better cluster scaling. Persistence led four of six D1 patterns at 15\,min because adjacent bins correlate strongly~\cite{cortez2017,alieldin2014}, and GBDT beat exponential smoothing by under 5.5\% MAE on raw NASA and Alibaba splits~\cite{imdoukh2020}. Inside Kubernetes, 15\,s \texttt{metrics-server} windows, 10\,s--15\,s sync loops, and pod readiness latency wash out small MAE edges. Setting \texttt{seasonalPeriods=8} on Holt--Winters without raising its 50\% target even inflated seasonal capacity to 2,059.2\,pod-s because memorizing the 80\,s peak locked excess pods open across troughs.
-
-\subsection{Bounded Scope for Single-Node CPU-Bound Services}
-Within our tested single-node, CPU-bound \texttt{php-apache} environment, calibrated 70\% HPA matches predictive QoS at 0\% errors and lower pod-seconds on serviceable seasonal demand. Under burst overload with strict error budgets, operators face a direct trade between retuned predictive scaling, a higher reactive minimum-replica floor, and static headroom, rather than a universal predictive win. Multi-node clusters, I/O-bound microservices, and heterogeneous traffic mixes lie outside this scope.
-
-\subsection{Cadence Attribution, Linear Prediction, and Multi-Regime Tradeoffs}
-The 151-run expansion sharpens three mechanistic conclusions. First, matching PHPA's sync period to HPA's 15\,s cadence leaves burst error rates within 2 percentage points of 10\,s PHPA, ruling out polling speed as the sole cause of predictive burst protection. Second, testing \texttt{Linear} PHPA shows that aggressive trend extrapolation can eliminate burst errors entirely (0.00\% vs.\ 12.44\% for Holt--Winters), yet still consumes 42\% more pod-seconds than a calibrated reactive floor (\texttt{hpa\_tuned\_min5}). Third, the 30\,min composite trace and 2024 Azure LLM replays expose the boundary of fixed floors: \texttt{hpa\_tuned\_min5} eliminates the remaining 0.93\% burst drops on composite traffic only by paying a 50.1\% capacity penalty across quiet valleys relative to $R_{\min}{=}1$ Tuned HPA.
+Low offline MAE did not map cleanly onto live cluster efficiency. On D1 at 15\,min, persistence beat every trained model on four of six patterns because neighboring bins are strongly autocorrelated~\cite{cortez2017,alieldin2014}, and on raw NASA and Alibaba splits GBDT improved on exponential smoothing by under 5.5\% MAE~\cite{imdoukh2020}. Inside Kubernetes, 15\,s \texttt{metrics-server} aggregation, 10\,s--15\,s controller loops, and pod readiness delays swamp small accuracy gaps. Tuning the seasonal period alone can even backfire: setting \texttt{seasonalPeriods=8} on Holt--Winters while leaving the CPU target at 50\% raised seasonal consumption to 2,059.2\,pod-s because the 80\,s seasonal buffer held surplus replicas open across troughs.
 
 \section{Threats to Validity and Limitations}
-All live runs executed on single-node Kubernetes clusters (Docker Desktop v1.36.1 for historical runs; \texttt{kind} v1.32.2 on an 8-vCPU host for Protocol~B and the revision campaign). Crucially, the \texttt{aiohttp} load generator ran on the same 8-vCPU host as the \texttt{kind} control plane and worker pods, so high-RPS spikes risk host-level CPU contention between request dispatch and application execution. We mitigated silent generator starvation via the strict \texttt{dispatch\_p99 <= 100}\,ms gate (which rejected stepped Soft HPA at 0.3148\,s) and logged host \texttt{load1} and available memory; nevertheless, single-node colocation excludes multi-node scheduling delays, cross-node networking, and independent client hosts.
+All live experiments ran on single-node clusters: Docker Desktop v1.36.1 for historical Protocol~A, an 8-vCPU \texttt{kind} v1.32.2 host for Protocol~B and Phases~A--F, and a 4-vCPU \texttt{kind} VM for Expansion~v2. On both \texttt{kind} hosts, the \texttt{aiohttp} load generator shared CPUs with the control plane and worker pods, creating CPU contention risk during high-RPS spikes. Enforcing \texttt{dispatch\_p99 <= 100}\,ms caught client-side starvation (rejecting stepped Soft HPA at 0.3148\,s) and 5\,s host \texttt{load1} and memory logs verified headroom on accepted runs, but single-node colocation still omits cross-node networking, multi-node scheduling latency, and isolated load-generator hardware.
 
-Protocol~B compresses 15\,min D1 intervals by $90\times$ into 10\,s bins, shrinking trend durations below Kubernetes' 15\,s metric-scrape interval and distorting stabilization timers. Workloads map affinely to 20--80\,RPS (or 20--120\,RPS) against a synthetic CPU-bound PHP loop rather than I/O-bound or stateful services. Statistically, Phases~A--C and E supply $n{=}3$ to $n{=}8$ randomized repeats, whereas Phase~D and the growing, on/off, stepped, Alibaba, and guarded chaotic runs are $n{=}1$ exploratory points. Excluding two Repeat-3 NASA Tuned runs at 89.3\% CPU coverage (just under 90\%) leaves NASA Tuned at $n{=}2$ and risks selection bias. We held Holt--Winters $\alpha,\beta,\gamma$ fixed from Duman and Eken~\cite{duman2026} and logged latency on successful responses without backend pod IPs.
+In Protocol~B, compressing 15\,min D1 intervals by $90\times$ into 10\,s bins shortens traffic ramps below Kubernetes' 15\,s metric-scrape interval and alters how stabilization timers behave. All workloads map affinely to 20--80\,RPS (or 20--120\,RPS) against a synthetic CPU-bound PHP loop with no database or disk I/O. Phases~A--C, E, and Expansion~v2 include $n{=}2$ to $n{=}8$ repeats per cell, whereas 60/100\,RPS Phase~D points and the growing, on/off, stepped, Alibaba, and guarded chaotic runs are $n{=}1$ exploratory trials. Rejecting two Repeat-3 NASA Tuned runs at 89.3\% CPU coverage (just under the 90\% rule) left NASA Tuned at $n{=}2$ and creates potential selection bias. Holt--Winters smoothing weights ($\alpha,\beta,\gamma$) stayed fixed at Duman and Eken's values~\cite{duman2026}, and per-request logs capture latency on HTTP-200 replies without backend pod IP attribution.
 
 \section{Conclusion and Artifact Availability}
-Rebuilding Duman and Eken's Kubernetes PHPA benchmark across 155 randomized QoS runs, one-factor ablations, utilization sensitivity sweeps, and matched-floor controls---augmented by 151 expansion runs covering 15\,s cadence controls, \texttt{Linear} PHPA, 2024 Azure LLM Inference traces, and a 30\,min composite multi-regime schedule---shows that reactive baseline calibration governs how lightweight predictive scaling ranks. On serviceable seasonal, growing, and diurnal Azure LLM traffic, raising HPA's utilization target from 50\% to 70\% removes predictive scaling's capacity edge and maximizes REI at zero errors, while moving to 80\% doubles hot-sample saturation for little extra saving. Under burst and overload stress, Holt--Winters cuts request drops relative to $R_{\min}{=}1$ reactive HPA at $2\times$--$3.8\times$ pod-seconds and \texttt{Linear} PHPA eliminates burst drops at $3.6\times$ pod-seconds; yet pairing tuned 70\% HPA with a matched minimum-replica floor ($R_{\min}{=}5$) achieves 0.00\% burst errors at 29.7\% lower cost than \texttt{Linear} PHPA, while incurring a 50.1\% valley-overprovisioning penalty on 30\,min composite traffic. All manifests, frozen traces, raw CSVs, validation scripts, and plotting code are retained immutably at \url{https://github.com/umaritics/calibrated-autoscaling-benchmark}~\cite{sandve2013}. Future work should repeat the six-pattern Protocol~B matrix across multi-node clusters and sweep reactive HPA tuning alongside learned sequence controllers.
+Across 155 randomized QoS revision runs and 151 expansion runs rebuilding Duman and Eken's Kubernetes PHPA setup, reactive baseline configuration determines how lightweight predictive autoscaling ranks. On serviceable seasonal, growing, and diurnal Azure LLM traffic, moving HPA's CPU target from 50\% to 70\% eliminates predictive scaling's capacity advantage and yields the highest REI at 0.00\% errors; pushing to 80\% doubles hot-sample saturation for minor extra savings. Under burst and overload stress, Holt--Winters cuts request drops relative to $R_{\min}{=}1$ reactive HPA at $2\times$ to $3.8\times$ the pod-seconds, and \texttt{Linear} PHPA removes burst drops at $3.6\times$ pod-seconds. Pairing tuned 70\% HPA with a matched replica floor ($R_{\min}{=}5$) clears the 300\,s burst with 0.00\% errors at 29.7\% lower cost than \texttt{Linear} PHPA, at the expense of 50.1\% extra capacity during quiet valleys on the 30\,min composite trace. All manifests, frozen traces, raw CSV logs, verifiers, and plotting scripts are archived at \url{https://github.com/umaritics/calibrated-autoscaling-benchmark}~\cite{sandve2013}. Extending these comparisons to multi-node clusters and I/O-bound microservices remains to be tested.
+
 
 \begin{thebibliography}{99}
 
