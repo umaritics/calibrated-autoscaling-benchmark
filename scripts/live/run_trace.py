@@ -7,7 +7,27 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2]
 K=[str(ROOT/'.tools/kubectl'),'--kubeconfig',str(ROOT/'live-kubeconfig'),'--request-timeout=15s']
 NS='trace-benchmark'
-POLICIES={'strawman_hpa':'hpa-baseline.yaml','calibrated_hpa':'hpa-calibrated.yaml','holtwinters':'phpa-holtwinters.yaml'}
+# Reference HPA naming kept for continuity; paper text uses "soft/reference HPA".
+POLICIES={
+    'strawman_hpa':'hpa-baseline.yaml',
+    'calibrated_hpa':'hpa-calibrated.yaml',
+    'holtwinters':'phpa-holtwinters.yaml',
+    'hpa_target70_only':'hpa-target70-only.yaml',
+    'hpa_scaledown300_only':'hpa-scaledown300-only.yaml',
+    'hpa_bounded_scaleup_only':'hpa-bounded-scaleup-only.yaml',
+    'holtwinters_70':'phpa-holtwinters-70.yaml',
+    'holtwinters_period8':'phpa-holtwinters-period8.yaml',
+    'holtwinters_tuned':'phpa-holtwinters-tuned.yaml',
+    'static_equal':'static-equal-capacity.yaml',
+    'hpa_target60':'hpa-target60.yaml',
+    'hpa_target80':'hpa-target80.yaml',
+    'hpa_tuned_min7':'hpa-tuned-min7.yaml',
+    'hpa_tuned_min5':'hpa-tuned-min5.yaml',
+}
+PREDICTIVE_ARMS={
+    'holtwinters','holtwinters_70','holtwinters_period8','holtwinters_tuned'
+}
+STATIC_ARMS={'static_equal'}
 
 def diagnostic_text(value, limit=2048):
     text=str(value or '')
@@ -59,19 +79,51 @@ def cpu_m(value):
     if value.endswith('m'):return float(value[:-1])
     return float(value)*1000
 
-def reset(arm,out):
+def host_headroom():
+    """Best-effort host resource headroom for ecological-validity checks."""
+    info={'loadavg':list(os.getloadavg())}
+    try:
+        mem=Path('/proc/meminfo').read_text()
+        for key in ('MemTotal','MemAvailable','MemFree','Buffers','Cached','SwapTotal','SwapFree'):
+            match=re.search(rf'^{key}:\s+(\d+)\s+kB',mem,re.M)
+            if match:info[key.lower()+'_kb']=int(match.group(1))
+    except OSError:pass
+    try:
+        with open('/proc/stat') as f:parts=f.readline().split()
+        # user nice system idle iowait irq softirq steal
+        vals=[int(x) for x in parts[1:9]]
+        idle=vals[3]+(vals[4] if len(vals)>4 else 0);total=sum(vals)
+        info['cpu_stat']={'idle':idle,'total':total}
+    except OSError:pass
+    for psi_name in ('cpu','memory','io'):
+        path=Path(f'/proc/pressure/{psi_name}')
+        if path.exists():
+            try:info[f'psi_{psi_name}']=path.read_text().strip()
+            except OSError:pass
+    return info
+
+def reset(arm,out,static_replicas=None):
     command(['-n',NS,'delete','hpa,phpa','--all','--ignore-not-found=true'])
     command(['-n',NS,'delete','deployment','php-apache','--ignore-not-found=true','--wait=true'])
     command(['-n',NS,'wait','--for=delete','pod','-l','run=php-apache','--timeout=90s'],check=False)
     command(['-n',NS,'apply','-f',str(ROOT/'manifests/sample-app.yaml')])
     command(['-n',NS,'patch','svc','php-apache','-p','{"spec":{"type":"NodePort","ports":[{"port":80,"targetPort":80,"nodePort":30080}]}}'])
-    command(['-n',NS,'rollout','status','deploy/php-apache','--timeout=120s'])
-    # Unique CR UID and fresh process prevent predictor state crossing trials.
-    if arm=='holtwinters':
-        command(['-n','phpa-system','rollout','restart','deploy/predictive-horizontal-pod-autoscaler'])
-        command(['-n','phpa-system','rollout','status','deploy/predictive-horizontal-pod-autoscaler','--timeout=120s'])
-    command(['-n',NS,'apply','-f',str(ROOT/'policies'/POLICIES[arm])])
-    (out/'initial_objects.json').write_text(command(['-n',NS,'get','deploy,pods,hpa,phpa','-o','json']))
+    if arm in STATIC_ARMS:
+        replicas=int(static_replicas or 0)
+        if replicas<1:
+            raise RuntimeError('static_equal arm requires --static-replicas >= 1')
+        command(['-n',NS,'scale','deploy/php-apache',f'--replicas={replicas}'])
+        command(['-n',NS,'rollout','status','deploy/php-apache','--timeout=180s'])
+        # Marker ConfigMap only; no HPA/PHPA controller is applied.
+        command(['-n',NS,'apply','-f',str(ROOT/'policies'/POLICIES[arm])])
+    else:
+        command(['-n',NS,'rollout','status','deploy/php-apache','--timeout=120s'])
+        # Unique CR UID and fresh process prevent predictor state crossing trials.
+        if arm in PREDICTIVE_ARMS:
+            command(['-n','phpa-system','rollout','restart','deploy/predictive-horizontal-pod-autoscaler'])
+            command(['-n','phpa-system','rollout','status','deploy/predictive-horizontal-pod-autoscaler','--timeout=120s'])
+        command(['-n',NS,'apply','-f',str(ROOT/'policies'/POLICIES[arm])])
+    (out/'initial_objects.json').write_text(command(['-n',NS,'get','deploy,pods,hpa,phpa,configmap','-o','json']))
     for _ in range(30):
         try:
             with urllib.request.urlopen('http://127.0.0.1:18080/index.php',timeout=5) as r:
@@ -109,7 +161,7 @@ def run(args):
     def publish_state():
         while not state_stop.wait(.25):write_state()
     state_thread=threading.Thread(target=publish_state,daemon=True);state_thread.start()
-    try:reset(args.arm,out)
+    try:reset(args.arm,out,static_replicas=args.static_replicas)
     except Exception as e:
         state_stop.set();state_thread.join();write_state(False)
         (out/'FAILED.txt').write_text(str(e));raise
@@ -119,7 +171,8 @@ def run(args):
         with (out/'metrics.jsonl').open('w') as f:
             tick=0
             while True:
-                record={'elapsed_seconds':time.monotonic()-started,'utc':datetime.now(timezone.utc).isoformat(),'host_loadavg':os.getloadavg()}
+                record={'elapsed_seconds':time.monotonic()-started,'utc':datetime.now(timezone.utc).isoformat(),
+                        'host_loadavg':os.getloadavg(),'host_headroom':host_headroom()}
                 record['collection_diagnostics']={}
                 for key,cmd in [('objects',['-n',NS,'get','deploy,pods,hpa,phpa','-o','json']),('pod_metrics',['get','--raw',f'/apis/metrics.k8s.io/v1beta1/namespaces/{NS}/pods'])]:
                     record[key],record['collection_diagnostics'][key]=collect_resource(cmd)
@@ -179,12 +232,16 @@ def run(args):
     print(str(out),flush=True)
 
 if __name__=='__main__':
-    p=argparse.ArgumentParser();p.add_argument('--dataset',required=True);p.add_argument('--arm',choices=POLICIES,required=True)
+    p=argparse.ArgumentParser();p.add_argument('--dataset',required=True);p.add_argument('--arm',choices=sorted(POLICIES),required=True)
     p.add_argument('--repeat',type=int,default=1);p.add_argument('--warmup',type=int,default=120);p.add_argument('--duration',type=int,default=420)
     p.add_argument('--category',default='runs')
     p.add_argument('--max-inflight',type=int,default=2048);p.add_argument('--runtime-state',type=Path)
+    p.add_argument('--static-replicas',type=int,default=0,
+                   help='Fixed replica count for static_equal arm (matched capacity control).')
     args=p.parse_args()
     # Stepped traces may need a longer predeclared window so a full low plateau
     # outlasts the unchanged 300 s tuned-HPA scale-down stabilization window.
     assert 0<args.duration<=1800
+    if args.arm in STATIC_ARMS and args.static_replicas<1:
+        raise SystemExit('static_equal requires --static-replicas >= 1')
     run(args)

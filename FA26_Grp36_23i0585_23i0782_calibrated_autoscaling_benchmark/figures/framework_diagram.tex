@@ -1,0 +1,253 @@
+% Editable Cloud-Architecture Style TikZ Framework Diagram
+% All colors, icons, widgets, and labels can be edited directly here.
+\definecolor{fwBlue}{HTML}{1D4ED8}
+\definecolor{fwBlueBg}{HTML}{EFF6FF}
+\definecolor{fwTeal}{HTML}{0F766E}
+\definecolor{fwTealBg}{HTML}{F0FDFA}
+\definecolor{fwPurple}{HTML}{6D28D9}
+\definecolor{fwPurpleBg}{HTML}{F5F3FF}
+\definecolor{fwAmber}{HTML}{B45309}
+\definecolor{fwAmberBg}{HTML}{FFFBEB}
+\definecolor{fwEmerald}{HTML}{047857}
+\definecolor{fwEmeraldBg}{HTML}{ECFDF5}
+\definecolor{fwRose}{HTML}{BE123C}
+\definecolor{fwSlate}{HTML}{334155}
+\definecolor{fwSlateBg}{HTML}{F8FAFC}
+
+\begin{tikzpicture}[
+  font=\footnotesize,
+  % Stage container
+  stage/.style={
+    draw=#1, line width=1.1pt, rounded corners=6pt,
+    fill=#1Bg, inner sep=8pt, drop shadow={shadow xshift=1.2pt, shadow yshift=-1.2pt, opacity=0.12}
+  },
+  % Stage header pill
+  badge/.style={
+    fill=#1, text=white, font=\scriptsize\bfseries,
+    rounded corners=3pt, inner xsep=7pt, inner ysep=3pt,
+    drop shadow={shadow xshift=0.8pt, shadow yshift=-0.8pt, opacity=0.18}
+  },
+  % Component card
+  card/.style={
+    draw=#1!70, line width=0.75pt, rounded corners=4pt,
+    fill=white, align=center, inner sep=4.5pt, font=\scriptsize,
+    drop shadow={shadow xshift=0.6pt, shadow yshift=-0.6pt, opacity=0.08}
+  },
+  % Arrow & label styles
+  flow/.style={-{Latex[length=2.3mm, width=1.6mm]}, line width=1.15pt, draw=fwSlate},
+  subflow/.style={-{Latex[length=1.9mm, width=1.3mm]}, line width=0.85pt, draw=fwSlate!80},
+  feedback/.style={-{Latex[length=2.3mm, width=1.6mm]}, line width=1.1pt, dashed, draw=fwPurple},
+  lbl/.style={fill=white, inner sep=2pt, font=\tiny\bfseries, text=fwSlate, rounded corners=2pt}
+]
+
+% ==================== 1. WORKLOAD & TRACE LAYER ====================
+\node[card=fwBlue, text width=3.25cm] (w_sched) {
+  \textbf{Open-Loop Async Scheduler}\\[2pt]
+  \begin{tikzpicture}[scale=0.38, baseline=(current bounding box.center)]
+    % Clock / timer icon
+    \draw[fwBlue, line width=1pt, fill=fwBlueBg] (0,0) circle (0.75);
+    \draw[fwBlue, line width=1pt] (0,0) -- (0,0.45);
+    \draw[fwBlue, line width=1pt] (0,0) -- (0.35,-0.2);
+  \end{tikzpicture}
+  \hspace{3pt}
+  \begin{minipage}[c]{2.1cm}\raggedright\tiny
+    Frozen arrival schedules\\
+    Zero coordinated omission
+  \end{minipage}
+};
+
+\node[card=fwBlue, text width=3.25cm, below=0.28cm of w_sched] (w_synth) {
+  \textbf{6 Synthetic Workload Patterns}\\[3pt]
+  % Mini sparklines for Seasonal, Burst, On/Off
+  \begin{tikzpicture}[scale=0.35]
+    % Seasonal wave
+    \draw[fwBlue!40, thin] (0,0) -- (2.2,0);
+    \draw[fwBlue, line width=0.9pt] plot[domain=0:2.2, samples=25] (\x, {0.45*sin(3*\x r)+0.45});
+    \node[below, font=\tiny, text=fwSlate] at (1.1,-0.05) {Seasonal};
+    % Burst spike
+    \draw[fwRose!40, thin] (2.7,0) -- (4.9,0);
+    \draw[fwRose, line width=0.9pt] (2.7,0.15) -- (3.5,0.15) -- (3.7,0.95) -- (3.9,0.15) -- (4.9,0.15);
+    \node[below, font=\tiny, text=fwSlate] at (3.8,-0.05) {Burst};
+    % Stepped / On-Off
+    \draw[fwTeal!40, thin] (5.4,0) -- (7.6,0);
+    \draw[fwTeal, line width=0.9pt] (5.4,0.1) -- (6.0,0.1) -- (6.0,0.85) -- (6.8,0.85) -- (6.8,0.1) -- (7.6,0.1);
+    \node[below, font=\tiny, text=fwSlate] at (6.5,-0.05) {On/Off};
+  \end{tikzpicture}\\[2pt]
+  {\tiny + Growing, Chaotic, Stepped}
+};
+
+\node[card=fwBlue, text width=3.25cm, below=0.28cm of w_synth] (w_trace) {
+  \textbf{Real Traces \& Offline D1}\\[2pt]
+  \begin{tikzpicture}[scale=0.32, baseline=(current bounding box.center)]
+    % Database cylinder icon
+    \draw[fwBlue, fill=fwBlueBg, line width=0.8pt] (-0.7,0.4) ellipse (0.7 and 0.22);
+    \draw[fwBlue, line width=0.8pt] (-1.4,0.4) -- (-1.4,-0.5) arc (180:360:0.7 and 0.22) -- (0,0.4);
+  \end{tikzpicture}
+  \hspace{3pt}
+  \begin{minipage}[c]{2.15cm}\raggedright\tiny
+    NASA HTTP \& Alibaba\\
+    600 D1 scenarios (MAE)
+  \end{minipage}
+};
+
+\begin{scope}[on background layer]
+  \node[stage=fwBlue, fit=(w_sched)(w_synth)(w_trace), label={[badge=fwBlue, anchor=south]north:1. Workload \& Trace Layer}] (stage1) {};
+\end{scope}
+
+% ==================== 2. KUBERNETES TESTBED ====================
+\node[card=fwTeal, text width=3.5cm, right=1.35cm of w_sched, yshift=-0.1cm] (k_svc) {
+  \textbf{NodePort Service (\texttt{30080$\rightarrow$18080})}\\[2pt]
+  \begin{tikzpicture}[scale=0.35, baseline=(current bounding box.center)]
+    % Load balancer / router icon
+    \draw[fwTeal, fill=fwTealBg, line width=0.8pt, rounded corners=2pt] (-0.7,-0.5) rectangle (0.7,0.5);
+    \draw[fwTeal, -{Latex[length=1.2mm]}] (-0.4,0) -- (0.4,0.25);
+    \draw[fwTeal, -{Latex[length=1.2mm]}] (-0.4,0) -- (0.4,-0.25);
+  \end{tikzpicture}
+  \hspace{3pt}
+  \begin{minipage}[c]{2.2cm}\raggedright\tiny
+    Isolated \texttt{kind} v1.32.2\\
+    8 vCPU, 19.2\,GiB RAM
+  \end{minipage}
+};
+
+\node[card=fwTeal, text width=3.5cm, below=0.32cm of k_svc] (k_app) {
+  \textbf{\texttt{php-apache} Deployment (1--20 Pods)}\\[3pt]
+  % Pod cluster widget (3 pod cubes)
+  \begin{tikzpicture}[scale=0.38]
+    \foreach \x/\op in {0/1.0, 1.3/0.85, 2.6/0.5} {
+      \draw[fwTeal, fill=fwTealBg, opacity=\op, line width=0.8pt, rounded corners=1.5pt] (\x,0) rectangle (\x+0.95,0.85);
+      \node[font=\tiny\bfseries, text=fwTeal, opacity=\op] at (\x+0.47,0.42) {Pod};
+    }
+    \node[font=\tiny\bfseries, text=fwTeal] at (4.1,0.42) {$\dots R_{\max}$};
+  \end{tikzpicture}\\[2pt]
+  {\tiny \texttt{200m} req / \texttt{500m} lim $\cdot$ \texttt{64Mi}/\texttt{128Mi}}
+};
+
+\node[card=fwTeal, text width=3.5cm, below=0.32cm of k_app] (k_metrics) {
+  \textbf{\texttt{metrics-server} v0.7.1}\\[2pt]
+  \begin{tikzpicture}[scale=0.35, baseline=(current bounding box.center)]
+    % Gauge / meter icon
+    \draw[fwTeal, fill=fwTealBg, line width=0.8pt] (0.7,0) arc (0:180:0.7) -- cycle;
+    \draw[fwRose, line width=1pt] (0,0) -- (0.4,0.45);
+  \end{tikzpicture}
+  \hspace{3pt}
+  \begin{minipage}[c]{2.25cm}\raggedright\tiny
+    15\,s CPU aggregation\\
+    Clean state reset per run
+  \end{minipage}
+};
+
+\begin{scope}[on background layer]
+  \node[stage=fwTeal, fit=(k_svc)(k_app)(k_metrics), label={[badge=fwTeal, anchor=south]north:2. Kubernetes Testbed}] (stage2) {};
+\end{scope}
+
+% Internal Stage 2 connections
+\draw[subflow] (k_svc.south) -- (k_app.north);
+\draw[subflow] (k_app.south) -- (k_metrics.north);
+
+% ==================== 3. SINGLE-ARM CONTROLLER (11 ARMS) ====================
+\node[card=fwPurple, text width=3.9cm, right=1.35cm of k_svc, yshift=0.25cm] (c_hpa) {
+  \textbf{Reactive HPA (\texttt{autoscaling/v2})}\\[2pt]
+  \begin{tikzpicture}[scale=0.35, baseline=(current bounding box.center)]
+    % Feedback control loop icon
+    \draw[fwPurple, fill=fwPurpleBg, line width=0.8pt] (0,0) circle (0.55);
+    \node[font=\tiny\bfseries, text=fwPurple] at (0,0) {$\Sigma$};
+  \end{tikzpicture}
+  \hspace{2pt}
+  \begin{minipage}[c]{2.8cm}\raggedright\tiny
+    15\,s sync $\cdot$ 10\% deadband\\
+    $R_{\mathrm{des}}{=}\lceil R_{\mathrm{cur}}\cdot U_{\mathrm{cur}}/U_{\mathrm{tgt}}\rceil$
+  \end{minipage}\\[3pt]
+  {\tiny $\bullet$ Soft (50\%/60\,s) $\cdot$ Tuned (70\%/300\,s)\\
+  $\bullet$ 1-Factor Ablations \& $R_{\min}{\in}\{5,7\}$}
+};
+
+\node[card=fwAmber, text width=3.9cm, below=0.32cm of c_hpa] (c_phpa) {
+  \textbf{Predictive PHPA (\texttt{jthomperoo} v0.13.2)}\\[2pt]
+  \begin{tikzpicture}[scale=0.34, baseline=(current bounding box.center)]
+    % Forecast mini-plot (history solid, forecast dashed)
+    \draw[fwAmber, line width=0.9pt] (0,0.1) -- (0.4,0.4) -- (0.8,0.3) -- (1.2,0.7);
+    \draw[fwRose, line width=0.9pt, dashed] (1.2,0.7) -- (1.7,0.95);
+    \fill[fwRose] (1.7,0.95) circle (0.1);
+  \end{tikzpicture}
+  \hspace{2pt}
+  \begin{minipage}[c]{2.6cm}\raggedright\tiny
+    10\,s sync $\cdot$ Holt--Winters\\
+    $\hat{y}_{t+1}=\ell_t+b_t+s_{t+1-m}$
+  \end{minipage}\\[3pt]
+  {\tiny $\bullet$ Original HW (50\%, $m{=}6$)\\
+  $\bullet$ Retuned HW (70\%, $m{=}8$)}
+};
+
+\node[card=fwSlate, text width=3.9cm, below=0.32cm of c_phpa] (c_static) {
+  \textbf{Capacity-Matched Baselines}\\
+  {\tiny Static Pool ($R{=}7$) $\cdot$ Peak-RPS Sweep}
+};
+
+\begin{scope}[on background layer]
+  \node[stage=fwPurple, fit=(c_hpa)(c_phpa)(c_static), label={[badge=fwPurple, anchor=south]north:3. Single-Arm Controller (11 Arms)}] (stage3) {};
+\end{scope}
+
+% ==================== 4. INTEGRITY & EVALUATION ====================
+\node[card=fwEmerald, text width=3.45cm, right=1.35cm of c_hpa, yshift=-0.2cm] (e_qos) {
+  \textbf{Full Request QoS \& Telemetry}\\[2pt]
+  \begin{tikzpicture}[scale=0.34, baseline=(current bounding box.center)]
+    % Telemetry pulse icon
+    \draw[fwEmerald, line width=0.9pt] (0,0) -- (0.3,0) -- (0.5,0.6) -- (0.7,-0.4) -- (0.9,0.2) -- (1.3,0.2);
+  \end{tikzpicture}
+  \hspace{3pt}
+  \begin{minipage}[c]{2.2cm}\raggedright\tiny
+    Per-request HTTP logs\\
+    Host headroom (5\,s)
+  \end{minipage}
+};
+
+\node[card=fwEmerald, text width=3.45cm, below=0.32cm of e_qos] (e_gate) {
+  \textbf{15-Check Integrity Gate}\\[2pt]
+  \begin{tikzpicture}[scale=0.34, baseline=(current bounding box.center)]
+    % Shield checkmark icon
+    \draw[fwEmerald, fill=fwEmeraldBg, line width=0.9pt] (0,0.6) -- (0.6,0.4) -- (0.5,-0.3) -- (0,-0.6) -- (-0.5,-0.3) -- (-0.6,0.4) -- cycle;
+    \draw[fwEmerald, line width=1pt] (-0.25,0) -- (-0.05,-0.2) -- (0.3,0.2);
+  \end{tikzpicture}
+  \hspace{3pt}
+  \begin{minipage}[c]{2.2cm}\raggedright\tiny
+    \texttt{ACCEPT} / \texttt{REJECT}\\
+    Zero-leakage audit
+  \end{minipage}
+};
+
+\node[card=fwEmerald, text width=3.45cm, below=0.32cm of e_gate] (e_out) {
+  \textbf{Multi-Metric Evaluation}\\[3pt]
+  \begin{tikzpicture}[scale=0.34, baseline=(current bounding box.center)]
+    % Pareto frontier mini-plot
+    \draw[fwSlate, ->] (0,0) -- (1.4,0);
+    \draw[fwSlate, ->] (0,0) -- (0,1.0);
+    \draw[fwEmerald, line width=0.9pt] (0.2,0.85) .. controls (0.4,0.35) .. (1.2,0.15);
+    \fill[fwRose] (0.3,0.6) circle (0.08);
+    \fill[fwBlue] (0.6,0.3) circle (0.08);
+  \end{tikzpicture}
+  \hspace{3pt}
+  \begin{minipage}[c]{2.2cm}\raggedright\tiny
+    $\bullet$ REI \& Pod-Seconds\\
+    $\bullet$ HTTP Error Rate (\%)\\
+    $\bullet$ Saturation \& Pareto
+  \end{minipage}
+};
+
+\begin{scope}[on background layer]
+  \node[stage=fwEmerald, fit=(e_qos)(e_gate)(e_out), label={[badge=fwEmerald, anchor=south]north:4. Integrity \& Evaluation}] (stage4) {};
+\end{scope}
+
+% Internal Stage 4 connections
+\draw[subflow] (e_qos.south) -- (e_gate.north);
+\draw[subflow] (e_gate.south) -- (e_out.north);
+
+% ==================== INTER-STAGE CONNECTIONS (WITH CLEAN PILL LABELS) ====================
+\draw[flow] (stage1.east) -- node[lbl, midway] {HTTP Load} (stage2.west);
+\draw[flow] (stage2.east) -- node[lbl, midway] {CPU Metrics} (stage3.west);
+\draw[flow] (stage3.east) -- node[lbl, midway] {Scale Logs} (stage4.west);
+
+% Feedback loop: Controller -> Kubernetes Pods (Replica Actuation)
+\draw[feedback] (stage3.south) -- ++(0,-0.32) -| node[lbl, pos=0.25] {Replica Actuation ($R_{\mathrm{des}} \in [R_{\min}, 20]$)} (stage2.south);
+
+\end{tikzpicture}

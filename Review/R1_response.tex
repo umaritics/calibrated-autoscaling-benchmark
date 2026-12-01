@@ -1,0 +1,88 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{enumitem}
+
+\definecolor{sectionblue}{RGB}{24,64,120}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+
+\title{\textbf{Point-by-Point Response to Reviewer Comments (Major Revision)}}
+\author{Muhammad Umar, Muhammad Usman Al Haq, Basharat Hussain, Muhammad Islam}
+\date{November 2026}
+
+\begin{document}
+\maketitle
+
+\noindent\textbf{Manuscript:} \emph{Baseline Calibration Versus Predictive Autoscaling in Kubernetes: A Reproducible Pattern-Stratified Benchmark}
+
+\noindent We thank the reviewer for the thorough, constructive assessment. To address the major methodological concerns directly rather than merely hedging claims, we executed \textbf{62 new live Kubernetes runs} on the dedicated \texttt{kind} cluster (\texttt{dev1}, Phases~E and F, bringing the randomized QoS campaign to \textbf{155 / 155 accepted runs}), added a matched-floor burst evaluation (\texttt{hpa\_tuned\_min5} and \texttt{hpa\_tuned\_min7}), added a 50\%--80\% HPA utilization sensitivity sweep, introduced SLO-feasible efficiency ($\mathrm{REI}_{\epsilon}$) and a burst cost--error Pareto frontier, and updated all tables, confidence intervals, and scope claims. Below is our point-by-point response.
+
+\section*{\color{sectionblue}Major Concerns}
+
+\begin{enumerate}[leftmargin=*]
+\item \textbf{Reviewer Comment 1:} \emph{The 70\% HPA baseline is not sufficiently established as a fair or generally representative comparator. Include a modest target-utilization sensitivity analysis, or narrow the conclusions to the tested configuration.}
+
+\textbf{Response:} We ran a new target-utilization sensitivity sweep in Phase~E adding 60\% (\texttt{hpa\_target60}) and 80\% (\texttt{hpa\_target80}) tuned HPA arms ($n{=}3$ each on both \texttt{seasonal\_qos\_300s} and \texttt{burst\_qos\_300s}), alongside the existing 50\% and 70\% arms.
+\begin{itemize}
+\item On seasonal traffic (0.00\% errors throughout), moving $50\% \to 60\% \to 70\% \to 80\%$ reduced capacity monotonically ($1220.6 \to 1089.2 \to 908.7 \to 856.7$\,pod-s), while hot-sample saturation jumped sharply between 70\% and 80\% ($0.087 \to 0.083 \to 0.281 \to 0.572$). Thus 70\% sits at a clear capacity--saturation knee on this workload, capturing most of the efficiency gain without pushing over half of samples above 80\% CPU request.
+\item On burst traffic, all $R_{\min}{=}1$ tuned targets (60\%--80\%) dropped 45.6\%--53.2\% of requests because bounded scale-up ($+4$/60\,s) cannot outrun the initial spike. We also narrowed our conclusions explicitly to the tested configurations and workload regimes.
+\end{itemize}
+\textbf{Manuscript changes:} Section~IV-B and Table~I (\texttt{tab:arms}), Section~V-G and Table~VII (\texttt{tab:r1_supp}), and Section~VI-A/E.
+
+\item \textbf{Reviewer Comment 2:} \emph{The static equal-capacity comparison is not a clean test of prediction versus prediction timing. State this distinction clearly and avoid generalizing beyond the tested trace.}
+
+\textbf{Response:} We agree. Phase~C's 6-pod and 8-pod static pools are sized retrospectively from Holt--Winters' observed mean ready count on the same trace, so they are oracle-style capacity controls rather than independently deployable baselines. We revised Section~V-C and Section~VI-C to label Phase~C explicitly as a retrospective oracle control that isolates steady pre-warmed replica presence from dynamic scaling timing on that trace, without claiming static provisioning is generally superior.
+
+\item \textbf{Reviewer Comment 3:} \emph{The REI metric can reward poor service. A metric combining efficiency and successful service should penalize failures more strongly or be accompanied by an explicit SLO-feasibility constraint. Report a cost-versus-error Pareto frontier and identify which controllers satisfy defined error budgets.}
+
+\textbf{Response:} We added an explicit explanation in Section~IV-E of why unconstrained $\mathrm{REI} = (1-E)/\mu_{\mathrm{ready}}$ rewards Tuned HPA ($E{=}47.48\%$, $\mu_{\mathrm{ready}}{=}1.97$). We then introduced \textbf{SLO-feasible efficiency} ($\mathrm{REI}_{\epsilon}$, defined only when $E \le \epsilon$ for $\epsilon \in \{1\%, 15\%, 20\%, 30\%\}$) and added a new burst \textbf{Cost-versus-Error Pareto Frontier} (Fig.~\ref{fig:pareto}). Under $\mathrm{REI}_{\epsilon}$, $R_{\min}{=}1$ Tuned HPA is infeasible for any $\epsilon \le 45\%$, whereas the new \texttt{hpa\_tuned\_min5} arm ($\mathrm{REI}{=}0.200$, 0.00\% errors) is the most efficient feasible controller for every budget $\epsilon \le 20\%$.
+
+\item \textbf{Reviewer Comment 4:} \emph{The burst experiment does not isolate forecast quality from additional capacity. Add a matched-capacity or matched-error comparison, ideally with a tuned HPA using an equivalent minimum replica count.}
+
+\textbf{Response:} We implemented and ran two matched-floor reactive arms on \texttt{burst\_qos\_300s} ($n{=}3$ each): \texttt{hpa\_tuned\_min5} ($R_{\min}{=}5$, matching retuned Holt--Winters' $\mu_{\mathrm{ready}}{=}4.67$) and \texttt{hpa\_tuned\_min7} ($R_{\min}{=}7$, matching original Holt--Winters' $\mu_{\mathrm{ready}}{=}7.41$).
+\begin{itemize}
+\item \texttt{hpa\_tuned\_min5} achieved \textbf{0.00\% burst errors} ($p_{95}{=}0.016$\,s) at $1,500.0$\,pod-s (REI $0.200$), Pareto-dominating retuned Holt--Winters (17.92\% errors, $1,402.5$\,pod-s, REI $0.177$) and original Holt--Winters (12.44\% errors, $2,222.0$\,pod-s, REI $0.119$).
+\item \texttt{hpa\_tuned\_min7} achieved \textbf{0.00\% burst errors} ($p_{95}{=}0.016$\,s) at $2,100.0$\,pod-s (REI $0.143$), beating original Holt--Winters on error rate, capacity, and REI simultaneously.
+\end{itemize}
+This directly shows that Holt--Winters' burst error reduction does not come from superior advance anticipation over an equivalent reactive floor.
+\textbf{Manuscript changes:} Section~V-G, Table~VII (\texttt{tab:r1_supp}), Fig.~\ref{fig:pareto}, and Section~VI-C.
+
+\item \textbf{Reviewer Comment 5:} \emph{The statistical analysis is insufficient for several strong comparative claims. Explain pooling of Phase~A and Phase~B, report CIs consistently, and present $n{=}1$ runs explicitly as exploratory observations.}
+
+\textbf{Response:}
+\begin{itemize}
+\item In Section~IV-E, we explain that Phase~A ($n{=}5$) and Phase~B ($n{=}3$) \texttt{seasonal\_qos\_300s} runs are independent randomized blocks using the exact same frozen trace, cluster, and pod/operator reset procedure, and we report both block-level ($n{=}5$, $n{=}3$) and pooled ($n{=}8$) 95\% bootstrap CIs.
+\item In Phase~F overnight runs, we also upgraded the Phase~D seasonal sweep at 40, 80, and 120\,RPS from $n{=}1$ to $n{=}3$ with 95\% bootstrap CIs.
+\item All remaining $n{=}1$ runs (60/100\,RPS seasonal sweep, burst sweep, Alibaba, on/off, growing, stepped, guarded chaotic) and NASA Tuned ($n{=}2$) are now explicitly labeled as \textbf{exploratory observations} without generalization or superiority claims.
+\end{itemize}
+
+\item \textbf{Reviewer Comment 6:} \emph{The experimental workload and infrastructure limit external validity. Narrow practitioner guidance and clarify whether the load generator competes with the application and controller for host resources.}
+
+\textbf{Response:} In Section~VII, we state explicitly that the \texttt{aiohttp} load generator runs on the same 8-vCPU host as the \texttt{kind} control plane and worker pods, explain how the strict \texttt{dispatch\_p99 <= 100}\,ms gate (which caught and rejected stepped Soft HPA at 0.3148\,s) and host \texttt{load1}/memory logs separate client starvation from pod saturation, and narrow all guidance in Section~VI-E strictly to single-node, CPU-bound services.
+
+\item \textbf{Reviewer Comment 7:} \emph{The forecasting experiments are weakly connected to the live controller evaluation. Either demonstrate a stronger linkage or shorten this section and frame it as supporting evidence.}
+
+\textbf{Response:} We condensed Section~V-F and explicitly framed D1, D2, and NASA/Alibaba held-out forecasting as supporting evidence for RQ3 demonstrating why point-forecast MAE does not translate monotonically into live Kubernetes control quality.
+\end{enumerate}
+
+\section*{\color{sectionblue}Additional Technical and Presentation Issues}
+
+\begin{enumerate}[leftmargin=*]
+\item \textbf{REI interpretation:} Clarified in Section~IV-E and Section~VI-B alongside $\mathrm{REI}_{\epsilon}$ and Fig.~\ref{fig:pareto}.
+\item \textbf{Consistent 95\% CIs:} Added 5,000-resample bootstrap 95\% CIs across all repeated-run cells in Tables~II, III, and VII, plus Section~V-D.
+\item \textbf{Qualifying the 70\% ablation claim:} Explicitly qualified in Section~V-B and Section~VI-A to the tested seasonal workload, noting that burst interactions differ.
+\item \textbf{HPA tolerance band and sync timing:} Added a direct explanation in Section~IV-B detailing the 10\% HPA tolerance band, 15\,s \texttt{metrics-server} aggregation, 15\,s HPA loop, and 10\,s PHPA \texttt{syncPeriod}.
+\item \textbf{NASA and Alibaba target units:} Clarified in Section~V-F that NASA targets 5-min request counts (7,938 bins) while Alibaba targets 10\,s mean \texttt{cpu\_util\_percent} across $\ge 20$ observed containers (3,489 points), and are never pooled.
+\item \textbf{Related Work positioning:} Added Table~\ref{tab:rw_gap} in Section~II-D comparing our benchmark against Duman \& Eken~\cite{duman2026}, RLScale-Bench~\cite{rlscale2026}, Augustyn et al.~\cite{augustyn2024}, AAPA~\cite{aapa2025}, and LARE-HPA~\cite{larehpa2024}.
+\item \textbf{Mutual consistency and reproducibility:} Verified all numbers directly against \texttt{summary\_ci.csv}, \texttt{all\_runs.csv}, and \texttt{RESULTS.md} after syncing the 155-run campaign from \texttt{dev1}, and confirmed all 45 citations match the bibliography.
+\end{enumerate}
+
+\section*{\color{sectionblue}Formatting and Authorship Updates}
+Per editorial instructions, the manuscript uses standard two-column \texttt{IEEEtran} journal formatting with the four-author block (\textbf{Muhammad Umar}, \textbf{Muhammad Usman Al Haq}, \textbf{Basharat Hussain}, and \textbf{Muhammad Islam} as corresponding author at James Cook University), first-page affiliation footnotes in the bottom-left column, and the public GitHub repository linked directly in the Abstract.
+
+\end{document}

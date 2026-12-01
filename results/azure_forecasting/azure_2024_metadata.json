@@ -1,0 +1,10 @@
+{
+  "source_url": "https://raw.githubusercontent.com/Azure/AzurePublicDataset/master/data/AzureLLMInferenceTrace_conv.csv",
+  "sha256": "2f1e5b666d4e3055fdbba98598ce2ec307767b9064e03e2fa46676dbcc7d0bf8",
+  "total_rows": 19366,
+  "total_10s_bins": 351,
+  "steady_window_start_bin": 160,
+  "steady_cov": 0.10928799569216745,
+  "burst_window_start_bin": 0,
+  "burst_cov": 0.2651747436338846
+}

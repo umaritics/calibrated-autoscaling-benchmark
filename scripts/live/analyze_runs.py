@@ -82,17 +82,24 @@ def parse_metrics(path):
         for pod in record.get('pod_metrics',{}).get('items',[]):
             try: cpu.append(sum(cpu_m(c['usage']['cpu']) for c in pod['containers']))
             except (KeyError,TypeError,ValueError): pass
+        headroom=record.get('host_headroom') or {}
+        mem_avail=headroom.get('memavailable_kb')
+        mem_total=headroom.get('memtotal_kb')
         rows.append(dict(elapsed_seconds=record.get('elapsed_seconds'),utc=record.get('utc',''),
             ready=dep.get('status',{}).get('readyReplicas',0),current=dep.get('status',{}).get('replicas',0),
             desired=dep.get('spec',{}).get('replicas',0),cpu_mean_m=np.mean(cpu) if cpu else np.nan,
             metric_pods=len(cpu),metric_availability=metric_availability(record,len(cpu)),controller_count=len(controllers),
             controller_kind=controllers[0].get('kind','') if len(controllers)==1 else '',
             restarts=sum(c.get('restartCount',0) for p in pods for c in p.get('status',{}).get('containerStatuses',[])),
-            collection_seconds=record.get('collection_seconds',np.nan),host_load1=(record.get('host_loadavg') or [np.nan])[0]))
+            collection_seconds=record.get('collection_seconds',np.nan),host_load1=(record.get('host_loadavg') or [np.nan])[0],
+            host_mem_available_kb=mem_avail,host_mem_total_kb=mem_total,
+            host_mem_available_frac=(mem_avail/mem_total) if mem_avail and mem_total else np.nan,
+            host_psi_cpu=str(headroom.get('psi_cpu','')),host_psi_memory=str(headroom.get('psi_memory',''))))
     frame=pd.DataFrame(rows)
     if not frame.empty:
-        for col in ['elapsed_seconds','ready','current','desired','cpu_mean_m','metric_pods','restarts','collection_seconds']:
-            frame[col]=pd.to_numeric(frame[col],errors='coerce')
+        for col in ['elapsed_seconds','ready','current','desired','cpu_mean_m','metric_pods','restarts','collection_seconds',
+                    'host_load1','host_mem_available_kb','host_mem_total_kb','host_mem_available_frac']:
+            if col in frame:frame[col]=pd.to_numeric(frame[col],errors='coerce')
         frame=frame.dropna(subset=['elapsed_seconds']).sort_values('elapsed_seconds')
     return frame,malformed
 
@@ -154,10 +161,20 @@ def analyze(path):
             utc=pd.to_datetime(frame.utc,utc=True);a=frame.elapsed_seconds.to_numpy()-frame.elapsed_seconds.iloc[0]
             b=(utc-utc.iloc[0]).dt.total_seconds().to_numpy();utc_consistent=bool(np.isfinite(b).all() and np.max(np.abs(a-b))<.1)
         except (ValueError,TypeError): pass
-    expected_kind='PredictiveHorizontalPodAutoscaler' if meta['arm']=='holtwinters' else 'HorizontalPodAutoscaler'
+    arm=str(meta.get('arm',''))
+    if arm.startswith(('holtwinters', 'linear')):
+        expected_kind='PredictiveHorizontalPodAutoscaler'
+    elif arm=='static_equal':
+        expected_kind=''  # no autoscaler controller
+    else:
+        expected_kind='HorizontalPodAutoscaler'
     conflict=bool(not window.empty and (window.controller_count>1).any())
-    wrong=bool(not window.empty and ((window.controller_count==1)&(window.controller_kind!=expected_kind)).any())
-    exclusive=bool(not window.empty and (window.controller_count==1).all() and not conflict and not wrong)
+    if arm=='static_equal':
+        wrong=bool(not window.empty and (window.controller_count>0).any())
+        exclusive=bool(not window.empty and (window.controller_count==0).all() and not conflict)
+    else:
+        wrong=bool(not window.empty and ((window.controller_count==1)&(window.controller_kind!=expected_kind)).any())
+        exclusive=bool(not window.empty and (window.controller_count==1).all() and not conflict and not wrong)
     scaling=[];previous=None
     for row in window.itertuples():
         desired=int(row.desired)
@@ -178,7 +195,10 @@ def analyze(path):
         metrics_coverage_above_90pct=bool(not window.empty and len(cpu)>=.9*len(window)),
         sample_gap_below_15s=gap is not None and gap<15,window_bracketed=bracketed,
         metric_timestamps_consistent=utc_consistent,
-        scaling_response_observed=bool(not window.empty and window.desired.max()>1))
+        scaling_response_observed=(
+            bool(not window.empty and int(window.desired.max())>=int(meta.get('static_replicas') or 1))
+            if arm=='static_equal'
+            else bool(not window.empty and window.desired.max()>1)))
     reject=['trace_hash_matches','metadata_schedule_count_exact','all_schedule_records_present',
         'no_unexpected_or_duplicate_records','request_timestamps_valid','no_generator_drops','dispatch_p99_below_100ms']
     inconclusive=['complete_marker','metrics_present','metrics_coverage_above_90pct','sample_gap_below_15s',
@@ -236,9 +256,27 @@ def analyze(path):
         metric_availability_counts=availability_counts,max_sample_gap_s=gap,malformed_metric_records=malformed,
         max_workload_restarts=int(window.restarts.max()) if not window.empty else None,
         readiness_deficit_samples=int((window.ready<window.current).sum()) if not window.empty else None,
-        events=events,active_controller=expected_kind if exclusive else None,controller_conflict_observed=conflict,
+        events=events,
+        active_controller=('none_static' if arm=='static_equal' and exclusive else (expected_kind if exclusive else None)),
+        controller_conflict_observed=conflict,
         scaling_events=scaling,scaling_changes=len(scaling),checks=checks,
         check_severity={'reject_if_false':reject,'inconclusive_if_false':inconclusive},valid=decision=='ACCEPT')
+    successes=len(success)
+    pod_s=pod_seconds
+    mean_ready=pod_s/meta['duration'] if pod_s is not None else None
+    success_rate=(successes/scheduled_measurement) if scheduled_measurement else None
+    pod_seconds_per_success=(pod_s/successes) if (pod_s is not None and successes>0) else None
+    resource_efficiency_index=(success_rate/mean_ready) if (success_rate is not None and mean_ready and mean_ready>0) else None
+    slo_ok=int((success.latency_s<=0.5).sum()) if len(success) else 0
+    slo_violation_rate=((scheduled_measurement-slo_ok)/scheduled_measurement) if scheduled_measurement else None
+    result.update(
+        pod_seconds_per_success=pod_seconds_per_success,
+        resource_efficiency_index=resource_efficiency_index,
+        slo500ms_violation_rate=slo_violation_rate,
+        mean_host_load1=float(window.host_load1.mean()) if (not window.empty and 'host_load1' in window) else None,
+        min_host_mem_available_frac=float(window.host_mem_available_frac.min())
+            if (not window.empty and 'host_mem_available_frac' in window and window.host_mem_available_frac.notna().any()) else None,
+        static_replicas=meta.get('static_replicas'))
     (path/'summary.json').write_text(json.dumps(result,indent=2)+'\n')
     return result
 

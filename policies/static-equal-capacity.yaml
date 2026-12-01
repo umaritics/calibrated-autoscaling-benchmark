@@ -1,0 +1,11 @@
+# Marker policy for static equal-capacity arm.
+# The runner sets Deployment replicas to a fixed count and does not apply HPA/PHPA.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: static-equal-capacity-marker
+  labels:
+    calibrated-benchmark/arm: static_equal
+data:
+  description: "Fixed replica count matched to a reference arm mean ready capacity"
+  controller: none

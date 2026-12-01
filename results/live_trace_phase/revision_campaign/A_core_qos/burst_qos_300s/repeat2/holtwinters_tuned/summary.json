@@ -1,0 +1,188 @@
+{
+  "dataset": "burst_qos_300s",
+  "arm": "holtwinters_tuned",
+  "repeat": 2,
+  "category": "revision_campaign/A_core_qos",
+  "warmup": 120,
+  "duration": 300,
+  "decision": "ACCEPT",
+  "decision_scope": "single-repeat live controller comparison",
+  "source_directory": "results/live_trace_phase/revision_campaign/A_core_qos/burst_qos_300s/repeat2/holtwinters_tuned",
+  "sources": {
+    "requests.csv": "results/live_trace_phase/revision_campaign/A_core_qos/burst_qos_300s/repeat2/holtwinters_tuned/requests.csv",
+    "metrics.jsonl": "results/live_trace_phase/revision_campaign/A_core_qos/burst_qos_300s/repeat2/holtwinters_tuned/metrics.jsonl",
+    "metadata.json": "results/live_trace_phase/revision_campaign/A_core_qos/burst_qos_300s/repeat2/holtwinters_tuned/metadata.json",
+    "events.json": "results/live_trace_phase/revision_campaign/A_core_qos/burst_qos_300s/repeat2/holtwinters_tuned/events.json",
+    "initial_objects.json": "results/live_trace_phase/revision_campaign/A_core_qos/burst_qos_300s/repeat2/holtwinters_tuned/initial_objects.json",
+    "final_objects.json": "results/live_trace_phase/revision_campaign/A_core_qos/burst_qos_300s/repeat2/holtwinters_tuned/final_objects.json",
+    "operator.log": "results/live_trace_phase/revision_campaign/A_core_qos/burst_qos_300s/repeat2/holtwinters_tuned/operator.log"
+  },
+  "source_sha256": {
+    "requests.csv": "fc514108d88b409a1c88d8025468b24241cb0b595acd9763568994f3b2c593c5",
+    "metrics.jsonl": "071235e7c1974dde8a12ad2d50f13cd38f7a64969c1cd7a8af7144c66b217525",
+    "metadata.json": "d8df834b03643b2040a23192ba1703ce70466b45b508ac9030a264ce38f991bb",
+    "events.json": "2fda7861f2dffe7b87e2094ae9c898cef925cc180b065b4e906d7ffacc31e56e",
+    "initial_objects.json": "4b638ba3062812ee6f68201008d2e9c911306d9ad2fc1862a6fd40ecefe3e2c4",
+    "final_objects.json": "3b312dfbf42ffe69b4c1bef6c5e63e2c2e24281188c3bf52e62c29062b26e6cc",
+    "operator.log": "afafcfedcd34e63562c19e82b9c7f85ed81a22ca2863de41fd46d08e7e2352ce"
+  },
+  "scheduled_requests": 10795,
+  "scheduled_measurement_requests": 10315,
+  "request_records": 10795,
+  "measurement_request_records": 10315,
+  "successful_requests": 8504,
+  "success_requests": 8504,
+  "recorded_failures": 1811,
+  "errors": 1811,
+  "http_failures_by_status": {},
+  "client_exceptions_by_class": {
+    "ClientOSError": 6,
+    "ServerDisconnectedError": 26,
+    "TimeoutError": 1779
+  },
+  "client_exceptions_by_message": {
+    "ClientOSError: [Errno 104] Connection reset by peer": 6,
+    "ServerDisconnectedError: Server disconnected": 26,
+    "TimeoutError: ": 1779
+  },
+  "timeouts": 1779,
+  "connection_failures": 32,
+  "disconnections": 32,
+  "cancellations": 0,
+  "other_failures": 0,
+  "generator_drops": 0,
+  "missing_records": 0,
+  "unexpected_records": 0,
+  "duplicate_records": 0,
+  "invalid_timestamp_records": 0,
+  "inconsistent_latency_records": 0,
+  "error_rate_scheduled_denominator": 0.17556955889481338,
+  "error_rate": 0.17556955889481338,
+  "recorded_error_rate": 0.17556955889481338,
+  "dispatch_delay_s": {
+    "p50": 0.00082990151111062,
+    "p95": 0.0019896527330445224,
+    "p99": 0.0028104690494518665
+  },
+  "successful_request_latency_s": {
+    "p50": 0.010113141499459743,
+    "p95": 2.649103400483727,
+    "p99": 4.629270239751782
+  },
+  "p50_latency_s": 0.010113141499459743,
+  "p95_latency_s": 2.649103400483727,
+  "p99_latency_s": 4.629270239751782,
+  "p95_scheduled_latency_s": 2.650137520480125,
+  "p99_dispatch_delay_s": 0.0028104690494518665,
+  "intended_replay_duration_s": 300.0,
+  "actual_request_activity_duration_s": 299.9792966321111,
+  "runner_elapsed_s": 420.68956546485424,
+  "offered_request_rate_rps": 34.38333333333333,
+  "actual_dispatch_rate_rps": 34.38685433597521,
+  "achieved_success_rps": 28.346666666666668,
+  "max_client_inflight": 362,
+  "pod_seconds": 1594.994217059575,
+  "desired_pod_seconds": 1644.9992413287982,
+  "mean_ready": 5.316647390198583,
+  "max_ready": 7,
+  "final_observed_ready": 7,
+  "cpu_hot_sample_fraction": 0.1,
+  "mean_cpu_m": 88.32220033761904,
+  "max_cpu_m": 329.680243,
+  "mean_metric_pod_coverage": 0.8951587301587302,
+  "sample_count": 60,
+  "cpu_sample_count": 60,
+  "cpu_coverage": 1.0,
+  "metric_availability_counts": {
+    "available": 60
+  },
+  "max_sample_gap_s": 5.009156471118331,
+  "malformed_metric_records": 0,
+  "max_workload_restarts": 1,
+  "readiness_deficit_samples": 9,
+  "events": {
+    "readiness_probe_failures": 7,
+    "liveness_probe_failures": 3,
+    "container_kill_events": 0
+  },
+  "active_controller": "PredictiveHorizontalPodAutoscaler",
+  "controller_conflict_observed": false,
+  "scaling_events": [
+    {
+      "elapsed_s": 155.00012851692736,
+      "utc": "2026-11-25T13:54:47.835467+00:00",
+      "from_replicas": 1,
+      "to_replicas": 3
+    },
+    {
+      "elapsed_s": 205.00011481530964,
+      "utc": "2026-11-25T13:55:37.835459+00:00",
+      "from_replicas": 3,
+      "to_replicas": 4
+    },
+    {
+      "elapsed_s": 215.00012703984976,
+      "utc": "2026-11-25T13:55:47.835459+00:00",
+      "from_replicas": 4,
+      "to_replicas": 5
+    },
+    {
+      "elapsed_s": 225.00013446621597,
+      "utc": "2026-11-25T13:55:57.835470+00:00",
+      "from_replicas": 5,
+      "to_replicas": 6
+    },
+    {
+      "elapsed_s": 235.0001174211502,
+      "utc": "2026-11-25T13:56:07.835454+00:00",
+      "from_replicas": 6,
+      "to_replicas": 7
+    }
+  ],
+  "scaling_changes": 5,
+  "checks": {
+    "trace_hash_matches": true,
+    "metadata_schedule_count_exact": true,
+    "all_schedule_records_present": true,
+    "no_unexpected_or_duplicate_records": true,
+    "request_timestamps_valid": true,
+    "complete_marker": true,
+    "no_generator_drops": true,
+    "dispatch_p99_below_100ms": true,
+    "metrics_present": true,
+    "controller_exclusive": true,
+    "metrics_coverage_above_90pct": true,
+    "sample_gap_below_15s": true,
+    "window_bracketed": true,
+    "metric_timestamps_consistent": true,
+    "scaling_response_observed": true
+  },
+  "check_severity": {
+    "reject_if_false": [
+      "trace_hash_matches",
+      "metadata_schedule_count_exact",
+      "all_schedule_records_present",
+      "no_unexpected_or_duplicate_records",
+      "request_timestamps_valid",
+      "no_generator_drops",
+      "dispatch_p99_below_100ms"
+    ],
+    "inconclusive_if_false": [
+      "complete_marker",
+      "metrics_present",
+      "metrics_coverage_above_90pct",
+      "sample_gap_below_15s",
+      "window_bracketed",
+      "metric_timestamps_consistent",
+      "scaling_response_observed",
+      "controller_exclusive"
+    ]
+  },
+  "valid": true,
+  "pod_seconds_per_success": 0.18755811583485124,
+  "resource_efficiency_index": 0.15506584894553127,
+  "slo500ms_violation_rate": 0.25322346097915654,
+  "mean_host_load1": 7.039754231770833,
+  "min_host_mem_available_frac": 0.5647490074344856,
+  "static_replicas": 0
+}

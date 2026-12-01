@@ -250,3 +250,9 @@ Rigor: **N ≥ 3** repeats/cell (matrix sized to budget, §5 Phase 2 step 6); me
 - [ ] References verified (authors + DOIs); no credentials/private data committed.
 - [ ] Instructor reviewed before submission; appropriate venue; submitted with evidence retained.
 - [ ] Both students can defend the complete project.
+
+---
+
+## 12. Deferred: Azure Public Dataset (post-submission extension)
+
+Azure VM trace characterization and forecasting were in the original proposal but are **not** part of the current manuscript. Scope, phases, and acceptance criteria are documented in [`docs/FUTURE_AZURE.md`](../FUTURE_AZURE.md). Execute Phase A (offline) before Phase B (live replay).

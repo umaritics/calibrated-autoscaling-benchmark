@@ -18,3 +18,13 @@ output/
 !/data/README.md
 /live-kubeconfig
 /.tools/
+/plag_reports_gitignore/
+/temp/
+/PAUSE_EXPANSION
+/G36_23i0585_23i0782_calibrated_autoscaling_benchmark/
+*.aux
+*.bbl
+*.blg
+*.out
+*.toc
+*.synctex.gz

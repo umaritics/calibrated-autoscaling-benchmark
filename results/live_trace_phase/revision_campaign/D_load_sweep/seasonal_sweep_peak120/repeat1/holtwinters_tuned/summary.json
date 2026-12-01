@@ -1,0 +1,198 @@
+{
+  "dataset": "seasonal_sweep_peak120",
+  "arm": "holtwinters_tuned",
+  "repeat": 1,
+  "category": "revision_campaign/D_load_sweep",
+  "warmup": 120,
+  "duration": 300,
+  "decision": "ACCEPT",
+  "decision_scope": "single-repeat live controller comparison",
+  "source_directory": "results/live_trace_phase/revision_campaign/D_load_sweep/seasonal_sweep_peak120/repeat1/holtwinters_tuned",
+  "sources": {
+    "requests.csv": "results/live_trace_phase/revision_campaign/D_load_sweep/seasonal_sweep_peak120/repeat1/holtwinters_tuned/requests.csv",
+    "metrics.jsonl": "results/live_trace_phase/revision_campaign/D_load_sweep/seasonal_sweep_peak120/repeat1/holtwinters_tuned/metrics.jsonl",
+    "metadata.json": "results/live_trace_phase/revision_campaign/D_load_sweep/seasonal_sweep_peak120/repeat1/holtwinters_tuned/metadata.json",
+    "events.json": "results/live_trace_phase/revision_campaign/D_load_sweep/seasonal_sweep_peak120/repeat1/holtwinters_tuned/events.json",
+    "initial_objects.json": "results/live_trace_phase/revision_campaign/D_load_sweep/seasonal_sweep_peak120/repeat1/holtwinters_tuned/initial_objects.json",
+    "final_objects.json": "results/live_trace_phase/revision_campaign/D_load_sweep/seasonal_sweep_peak120/repeat1/holtwinters_tuned/final_objects.json",
+    "operator.log": "results/live_trace_phase/revision_campaign/D_load_sweep/seasonal_sweep_peak120/repeat1/holtwinters_tuned/operator.log"
+  },
+  "source_sha256": {
+    "requests.csv": "104c9f614167ef0ecebc935ef6c587df88c8f9fadb59653927ea4a5ef1c68398",
+    "metrics.jsonl": "42df657d80a85dc596631168d8aef0f3a78de9bbf764ff31950ded3006088927",
+    "metadata.json": "b18f4310da4ce88ca9a9603b80a9830cc679b2befa683eb8389bcc2ab8139028",
+    "events.json": "e2dcc058ebf267b4ec54c889505a3b2ea30527d3b69b5ac518b4c2de25a2a61a",
+    "initial_objects.json": "bcad8449012ffcd89d3a18dc880de092ca328e48c63a0afbab1600e1736af47f",
+    "final_objects.json": "3a0fb84e343a3a1d83084ed7d1e70ab3a101f0cf6d7f98d711fad4308ac27e05",
+    "operator.log": "6976532005890f614098da064b48e502ef4965b74206bc22efb9b160b265eb68"
+  },
+  "scheduled_requests": 21453,
+  "scheduled_measurement_requests": 20973,
+  "request_records": 21453,
+  "measurement_request_records": 20973,
+  "successful_requests": 20973,
+  "success_requests": 20973,
+  "recorded_failures": 0,
+  "errors": 0,
+  "http_failures_by_status": {},
+  "client_exceptions_by_class": {},
+  "client_exceptions_by_message": {},
+  "timeouts": 0,
+  "connection_failures": 0,
+  "disconnections": 0,
+  "cancellations": 0,
+  "other_failures": 0,
+  "generator_drops": 0,
+  "missing_records": 0,
+  "unexpected_records": 0,
+  "duplicate_records": 0,
+  "invalid_timestamp_records": 0,
+  "inconsistent_latency_records": 0,
+  "error_rate_scheduled_denominator": 0.0,
+  "error_rate": 0.0,
+  "recorded_error_rate": 0.0,
+  "dispatch_delay_s": {
+    "p50": 0.0007532240792329503,
+    "p95": 0.001795396251782222,
+    "p99": 0.0023330779485104328
+  },
+  "successful_request_latency_s": {
+    "p50": 0.009952863678336143,
+    "p95": 0.015707227960228918,
+    "p99": 0.019517377763986585
+  },
+  "p50_latency_s": 0.009952863678336143,
+  "p95_latency_s": 0.015707227960228918,
+  "p99_latency_s": 0.019517377763986585,
+  "p95_scheduled_latency_s": 0.016619118199133705,
+  "p99_dispatch_delay_s": 0.0023330779485104328,
+  "intended_replay_duration_s": 300.0,
+  "actual_request_activity_duration_s": 299.97973840869963,
+  "runner_elapsed_s": 420.69259415380657,
+  "offered_request_rate_rps": 69.91,
+  "actual_dispatch_rate_rps": 69.916972735555,
+  "achieved_success_rps": 69.91,
+  "max_client_inflight": 6,
+  "pod_seconds": 1922.4986037285998,
+  "desired_pod_seconds": 1982.49856101349,
+  "mean_ready": 6.408328679095333,
+  "max_ready": 12,
+  "final_observed_ready": 12,
+  "cpu_hot_sample_fraction": 0.2,
+  "mean_cpu_m": 117.00711139277779,
+  "max_cpu_m": 268.101962,
+  "mean_metric_pod_coverage": 0.8886219336219336,
+  "sample_count": 60,
+  "cpu_sample_count": 60,
+  "cpu_coverage": 1.0,
+  "metric_availability_counts": {
+    "available": 60
+  },
+  "max_sample_gap_s": 5.0002936236560345,
+  "malformed_metric_records": 0,
+  "max_workload_restarts": 0,
+  "readiness_deficit_samples": 9,
+  "events": {
+    "readiness_probe_failures": 0,
+    "liveness_probe_failures": 0,
+    "container_kill_events": 0
+  },
+  "active_controller": "PredictiveHorizontalPodAutoscaler",
+  "controller_conflict_observed": false,
+  "scaling_events": [
+    {
+      "elapsed_s": 165.0000922512263,
+      "utc": "2026-11-25T22:52:29.765985+00:00",
+      "from_replicas": 1,
+      "to_replicas": 2
+    },
+    {
+      "elapsed_s": 195.0001104120165,
+      "utc": "2026-11-25T22:52:59.766004+00:00",
+      "from_replicas": 2,
+      "to_replicas": 4
+    },
+    {
+      "elapsed_s": 205.00014386326075,
+      "utc": "2026-11-25T22:53:09.766045+00:00",
+      "from_replicas": 4,
+      "to_replicas": 5
+    },
+    {
+      "elapsed_s": 225.00038873218,
+      "utc": "2026-11-25T22:53:29.766279+00:00",
+      "from_replicas": 5,
+      "to_replicas": 6
+    },
+    {
+      "elapsed_s": 315.00008913502097,
+      "utc": "2026-11-25T22:54:59.765981+00:00",
+      "from_replicas": 6,
+      "to_replicas": 7
+    },
+    {
+      "elapsed_s": 325.0000908654183,
+      "utc": "2026-11-25T22:55:09.765983+00:00",
+      "from_replicas": 7,
+      "to_replicas": 9
+    },
+    {
+      "elapsed_s": 335.00009390711784,
+      "utc": "2026-11-25T22:55:19.765988+00:00",
+      "from_replicas": 9,
+      "to_replicas": 11
+    },
+    {
+      "elapsed_s": 345.00028883479536,
+      "utc": "2026-11-25T22:55:29.766181+00:00",
+      "from_replicas": 11,
+      "to_replicas": 12
+    }
+  ],
+  "scaling_changes": 8,
+  "checks": {
+    "trace_hash_matches": true,
+    "metadata_schedule_count_exact": true,
+    "all_schedule_records_present": true,
+    "no_unexpected_or_duplicate_records": true,
+    "request_timestamps_valid": true,
+    "complete_marker": true,
+    "no_generator_drops": true,
+    "dispatch_p99_below_100ms": true,
+    "metrics_present": true,
+    "controller_exclusive": true,
+    "metrics_coverage_above_90pct": true,
+    "sample_gap_below_15s": true,
+    "window_bracketed": true,
+    "metric_timestamps_consistent": true,
+    "scaling_response_observed": true
+  },
+  "check_severity": {
+    "reject_if_false": [
+      "trace_hash_matches",
+      "metadata_schedule_count_exact",
+      "all_schedule_records_present",
+      "no_unexpected_or_duplicate_records",
+      "request_timestamps_valid",
+      "no_generator_drops",
+      "dispatch_p99_below_100ms"
+    ],
+    "inconclusive_if_false": [
+      "complete_marker",
+      "metrics_present",
+      "metrics_coverage_above_90pct",
+      "sample_gap_below_15s",
+      "window_bracketed",
+      "metric_timestamps_consistent",
+      "scaling_response_observed",
+      "controller_exclusive"
+    ]
+  },
+  "valid": true,
+  "pod_seconds_per_success": 0.09166540808318313,
+  "resource_efficiency_index": 0.15604692737782147,
+  "slo500ms_violation_rate": 0.0,
+  "mean_host_load1": 1.6608235677083334,
+  "min_host_mem_available_frac": 0.5283061809704358,
+  "static_replicas": 0
+}

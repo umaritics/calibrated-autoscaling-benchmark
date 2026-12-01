@@ -232,10 +232,48 @@ def fig_offline_mae() -> None:
     plt.close(fig)
 
 
+def fig_nasa_rei() -> None:
+    """Capacity--QoS frontier: errors vs REI disagree under NASA overload."""
+    labels = ["Soft HPA", "Tuned HPA", "Holt--Winters"]
+    colors = [COLORS["soft"], COLORS["tuned"], COLORS["hw"]]
+    err = [44.8, 37.8, 18.0]
+    rei = [0.195, 0.286, 0.099]
+    cost = [0.085, 0.056, 0.163]
+    x = np.arange(len(labels))
+    width = 0.28
+
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(COL_W * 1.55, 2.35))
+    ax1.bar(x - width / 2, err, width, color=colors, edgecolor="black", linewidth=0.35)
+    ax1.set_ylabel("Request error rate (%)")
+    ax1.set_xticks(x)
+    ax1.set_xticklabels(labels, rotation=15, ha="right")
+    ax1.set_title("Raw errors (lower better)")
+    ax1.set_ylim(0, 55)
+
+    ax2.bar(x - width / 2, rei, width, color=colors, edgecolor="black", linewidth=0.35, label="REI")
+    ax2b = ax2.twinx()
+    ax2b.plot(x, cost, "o--", color="#333333", markersize=4, linewidth=0.9, label="cost/success")
+    ax2.set_ylabel("REI (higher better)")
+    ax2b.set_ylabel("Pod-s / success")
+    ax2.set_xticks(x)
+    ax2.set_xticklabels(labels, rotation=15, ha="right")
+    ax2.set_title("Efficiency frontier")
+    ax2.set_ylim(0, 0.35)
+    ax2b.set_ylim(0, 0.22)
+    h1, l1 = ax2.get_legend_handles_labels()
+    h2, l2 = ax2b.get_legend_handles_labels()
+    ax2.legend(h1 + h2, l1 + l2, loc="upper right", fontsize=5.5, frameon=False)
+    fig.suptitle("NASA overload: errors vs efficiency disagree", fontsize=8.5, y=1.02)
+    fig.tight_layout()
+    fig.savefig(OUT / "fig_nasa_rei.pdf", pad_inches=0.03)
+    plt.close(fig)
+
+
 def main() -> None:
     fig_historical_capacity()
     fig_live_qos()
     fig_offline_mae()
+    fig_nasa_rei()
     print(f"Wrote figures to {OUT}")
 
 
