@@ -211,7 +211,7 @@ draw_k8s_wheel(0.42, 0.30, r=0.13, fill="38BDF8")
 text((0.62, 0.10, 8.6, 0.40),
      [[("Calibrated Kubernetes Autoscaling Benchmark  \u2014  Three-Plane Cloud Architecture", {"bold": True, "color": "FFFFFF", "size": 11.2})]],
      anchor=MSO_ANCHOR.MIDDLE, margins=(0, 0, 0, 0))
-tag(9.42, 0.18, 2.50, 0.24, "Open Artifacts | 18 Policies | 306+ Runs", "1E40AF", "E0F2FE", size=7.4)
+tag(9.42, 0.18, 2.50, 0.24, "Open Artifacts | 18 Policies | 339+ Runs", "1E40AF", "E0F2FE", size=7.4)
 
 # Left 3-plane blueprint coordinates
 PX = 0.16
@@ -409,10 +409,10 @@ box(K2X + 0.10, K2Y + 1.02, K2W - 0.20, 0.44, fill=ROSE_BG, line="FDA4AF", lw=0.
 hx, hy = K2X + 0.16, K2Y + 1.24
 poly([(hx, hy), (hx + 0.10, hy), (hx + 0.15, hy - 0.10), (hx + 0.20, hy + 0.08),
       (hx + 0.25, hy - 0.04), (hx + 0.30, hy), (hx + 0.40, hy)], ROSE, lw=1.3)
-text((K2X + 0.60, K2Y + 1.05, K2W - 0.74, 0.38),
-     [[("5 s Readiness Probe Startup Lag", {"bold": True, "color": ROSE, "size": 7.4})],
-      [("New pods warm 5 s+ while spikes time out", {"color": SLATE, "size": 6.9})]],
-     margins=(0, 0, 0, 0), spacing=0.92)
+text((K2X + 0.60, K2Y + 1.06, K2W - 0.72, 0.36),
+     [[("Readiness Delay Sweep (5 / 15 / 25 s)", {"bold": True, "color": ROSE, "size": 7.2})],
+      [("Cold pods wait while spikes time out", {"color": SLATE, "size": 6.9})]],
+     margins=(0, 0, 0, 0), spacing=0.95)
 
 # Module 2D: metrics-server + Host Headroom Probe
 S2X, S2Y, S2W, S2H = K2X + K2W + 0.24, P2Y + 0.30, 1.46, 1.54
@@ -460,7 +460,7 @@ dia = box(E1X + 0.12, E1Y + 0.34, 0.50, 0.50, fill=EMERALD_BG, line=EMERALD, lw=
 text(dia, [[("15?", {"bold": True, "color": EMERALD, "size": 7.6})]], align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE, margins=(0, 0, 0, 0))
 tag(E1X + 0.70, E1Y + 0.28, 1.84, 0.21, "7 Client Checks \u2192 REJECT", ROSE, "FFFFFF", size=6.8)
 tag(E1X + 0.70, E1Y + 0.53, 1.84, 0.21, "8 Cluster Checks \u2192 INCONCL.", AMBER, "FFFFFF", size=6.8)
-tag(E1X + 0.70, E1Y + 0.78, 1.84, 0.21, "All Pass (306/306) \u2192 ACCEPT", EMERALD, "FFFFFF", size=6.8)
+tag(E1X + 0.70, E1Y + 0.78, 1.84, 0.21, "All Pass (339/339) \u2192 ACCEPT", EMERALD, "FFFFFF", size=6.8)
 text((E1X + 0.10, E1Y + 1.03, E1W - 0.20, 0.20),
      [[("Zero telemetry imputation; rejected runs archived", {"color": MUTED, "size": 6.8})]], margins=(0, 0, 0, 0))
 
@@ -492,7 +492,7 @@ for dx, dy, col in [(0.10, 0.58, BLUE), (0.26, 0.30, VIOLET), (0.46, 0.0, EMERAL
     box(px0 + dx - 0.035, py0 - dy - 0.035, 0.07, 0.07, fill=col, shape=MSO_SHAPE.OVAL)
 text((E3X + 0.98, E3Y + 0.28, 1.30, 0.94),
      [[("Seasonal:", {"bold": True, "color": BLUE, "size": 7.1}), (" 70% HPA\nwins (0% err, REI 0.33)", {"size": 6.9})],
-      [("Burst:", {"bold": True, "color": EMERALD, "size": 7.1}), (" HPA min5 hits\n0% err, Pareto-optimal", {"size": 6.9})],
+      [("Burst:", {"bold": True, "color": EMERALD, "size": 7.1}), (" min5 floor hits\n0% err (non-dominated)", {"size": 6.9})],
       [("30 min:", {"bold": True, "color": AMBER, "size": 7.1}), (" +50% valley tax", {"size": 6.9})]],
      margins=(0, 0, 0, 0), spacing=0.94)
 
@@ -517,11 +517,11 @@ text((RAIL_X + 0.08, P1Y, RAIL_W - 0.16, 0.34),
      align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE, margins=(0, 0, 0, 0))
 
 campaigns = [
-    ("1. Revision Campaign (Phases A\u2013F)", "155 / 155 ACCEPT", VIOLET, VIOLET_BG,
+    ("1. Core & Ablation (Phases A\u2013F)", "155 / 155 ACCEPT", VIOLET, VIOLET_BG,
      "Core QoS (n=5), 1-factor ablations (n=3), 50\u201380% target sweep, static oracle, matched floor min5/7, RPS sweeps."),
-    ("2. Expansion v2 (4-vCPU VM)", "151 / 151 ACCEPT", AMBER, AMBER_BG,
-     "15 s PHPA cadence control, Linear PHPA (50%/70%), Azure 2024 LLM diurnal & burst, 30 min composite mix."),
-    ("3. Multi-Pattern Protocol B", "6 Workloads", TEAL, TEAL_BG,
+    ("2. Extended Suite (4-vCPU VM)", "184 / 184 ACCEPT", AMBER, AMBER_BG,
+     "15 s cadence, Linear PHPA, Azure 2024 LLM, 30 min composite, and 15 s / 25 s cold-start readiness sweep (33 runs)."),
+    ("3. Multi-Pattern Protocol B", "22 Accepted Runs", TEAL, TEAL_BG,
      "NASA HTTP (n=3/2/3), Alibaba, On/Off, Growing, 1,200 s Stepped, Chaotic & Guarded Chaotic replays."),
     ("4. Historical Protocol A", "18 Runs (n=3)", BLUE, BLUE_BG,
      "120 s capacity-only baseline replication on seasonal & burst: 70% HPA flips HW's capacity advantage."),
