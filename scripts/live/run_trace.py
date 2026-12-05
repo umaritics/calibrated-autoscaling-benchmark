@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Run one real Kubernetes controller arm with open-loop HTTP trace replay."""
-import argparse,asyncio,csv,hashlib,json,os,re,signal,subprocess,threading,time,urllib.request,urllib.error
+import argparse,asyncio,ctypes,csv,hashlib,json,os,re,shutil,signal,subprocess,threading,time,urllib.request,urllib.error
 import aiohttp
 from datetime import datetime,timezone
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2]
-K=[str(ROOT/'.tools/kubectl'),'--kubeconfig',str(ROOT/'live-kubeconfig'),'--request-timeout=15s']
+KUBECTL_BIN=next((str(p) for p in (ROOT/'.tools/kubectl.exe', ROOT/'.tools/kubectl') if p.exists()), shutil.which('kubectl') or str(ROOT/'.tools/kubectl'))
+K=[KUBECTL_BIN,'--kubeconfig',str(ROOT/'live-kubeconfig'),'--request-timeout=15s']
 NS='trace-benchmark'
 # Reference HPA naming kept for continuity; paper text uses "soft/reference HPA".
 POLICIES={
@@ -23,9 +24,21 @@ POLICIES={
     'hpa_target80':'hpa-target80.yaml',
     'hpa_tuned_min7':'hpa-tuned-min7.yaml',
     'hpa_tuned_min5':'hpa-tuned-min5.yaml',
+    'hpa_tuned_min2':'hpa-tuned-min2.yaml',
+    'hpa_tuned_min3':'hpa-tuned-min3.yaml',
+    'hpa_tuned_min4':'hpa-tuned-min4.yaml',
+    'hpa_tuned_min6':'hpa-tuned-min6.yaml',
+    'hpa_tuned_min8':'hpa-tuned-min8.yaml',
+    'holtwinters_gridtuned':'phpa-holtwinters-gridtuned.yaml',
+    'holtwinters_15s':'phpa-holtwinters-15s.yaml',
+    'holtwinters_tuned_15s':'phpa-holtwinters-tuned-15s.yaml',
+    'linear_50':'phpa-linear-50.yaml',
+    'linear_70':'phpa-linear-70.yaml',
 }
 PREDICTIVE_ARMS={
-    'holtwinters','holtwinters_70','holtwinters_period8','holtwinters_tuned'
+    'holtwinters','holtwinters_70','holtwinters_period8','holtwinters_tuned',
+    'holtwinters_gridtuned','holtwinters_15s','holtwinters_tuned_15s',
+    'linear_50','linear_70',
 }
 STATIC_ARMS={'static_equal'}
 
@@ -79,15 +92,31 @@ def cpu_m(value):
     if value.endswith('m'):return float(value[:-1])
     return float(value)*1000
 
+def _win_mem_kb():
+    if os.name!='nt':return None
+    class MEMORYSTATUSEX(ctypes.Structure):
+        _fields_=[('dwLength',ctypes.c_uint32),('dwMemoryLoad',ctypes.c_uint32),
+                  ('ullTotalPhys',ctypes.c_uint64),('ullAvailPhys',ctypes.c_uint64),
+                  ('ullTotalPageFile',ctypes.c_uint64),('ullAvailPageFile',ctypes.c_uint64),
+                  ('ullTotalVirtual',ctypes.c_uint64),('ullAvailVirtual',ctypes.c_uint64),
+                  ('ullAvailExtendedVirtual',ctypes.c_uint64)]
+    stat=MEMORYSTATUSEX();stat.dwLength=ctypes.sizeof(MEMORYSTATUSEX)
+    if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(stat)):
+        return int(stat.ullTotalPhys//1024),int(stat.ullAvailPhys//1024)
+    return None
+
 def host_headroom():
     """Best-effort host resource headroom for ecological-validity checks."""
-    info={'loadavg':list(os.getloadavg())}
+    load=list(os.getloadavg()) if hasattr(os,'getloadavg') else [0.0,0.0,0.0]
+    info={'loadavg':load}
     try:
-        mem=Path('/proc/meminfo').read_text()
+        mem=Path('/proc/meminfo').read_text(encoding='utf-8')
         for key in ('MemTotal','MemAvailable','MemFree','Buffers','Cached','SwapTotal','SwapFree'):
             match=re.search(rf'^{key}:\s+(\d+)\s+kB',mem,re.M)
             if match:info[key.lower()+'_kb']=int(match.group(1))
-    except OSError:pass
+    except OSError:
+        win_mem=_win_mem_kb()
+        if win_mem:info['memtotal_kb'],info['memavailable_kb']=win_mem
     try:
         with open('/proc/stat') as f:parts=f.readline().split()
         # user nice system idle iowait irq softirq steal
@@ -144,18 +173,20 @@ def run(args):
     metadata={key:portable_arg(value) for key,value in vars(args).items()}|{'started_utc':datetime.now(timezone.utc).isoformat(),'runner_sha256':hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),'trace_sha256':hashlib.sha256(trace.read_bytes()).hexdigest(),
                         'policy_sha256':hashlib.sha256((ROOT/'policies'/POLICIES[args.arm]).read_bytes()).hexdigest(),
                         'workload_sha256':hashlib.sha256((ROOT/'manifests/sample-app.yaml').read_bytes()).hexdigest()}
-    (out/'metadata.json').write_text(json.dumps(metadata,indent=2))
+    (out/'metadata.json').write_text(json.dumps(metadata,indent=2),encoding='utf-8')
     shutdown=threading.Event();inflight={'count':0};state_path=args.runtime_state;state_stop=threading.Event()
     runtime={'active':False,'phase':'reset'}
     def write_state(active=None):
         if not state_path:return
         if active is not None:runtime['active']=active
         state_path.parent.mkdir(parents=True,exist_ok=True)
-        cg=Path('/proc/self/cgroup').read_text().strip().split(':')[-1]
-        value={'active':runtime['active'],'phase':runtime['phase'],'pid':os.getpid(),'pgid':os.getpgrp(),'cgroup':cg,
+        cg_path=Path('/proc/self/cgroup')
+        cg=cg_path.read_text(encoding='utf-8').strip().split(':')[-1] if cg_path.exists() else 'windows'
+        pgid=os.getpgrp() if hasattr(os,'getpgrp') else os.getpid()
+        value={'active':runtime['active'],'phase':runtime['phase'],'pid':os.getpid(),'pgid':pgid,'cgroup':cg,
                'in_flight':inflight['count'],'run_directory':str(out.relative_to(ROOT)),
                'updated_utc':datetime.now(timezone.utc).isoformat()}
-        temporary=state_path.with_suffix('.tmp');temporary.write_text(json.dumps(value)+'\n');temporary.replace(state_path)
+        temporary=state_path.with_suffix('.tmp');temporary.write_text(json.dumps(value)+'\n',encoding='utf-8');temporary.replace(state_path)
     def request_stop(signum,frame):shutdown.set();write_state()
     signal.signal(signal.SIGTERM,request_stop);signal.signal(signal.SIGINT,request_stop);write_state()
     def publish_state():
@@ -164,15 +195,16 @@ def run(args):
     try:reset(args.arm,out,static_replicas=args.static_replicas)
     except Exception as e:
         state_stop.set();state_thread.join();write_state(False)
-        (out/'FAILED.txt').write_text(str(e));raise
+        (out/'FAILED.txt').write_text(str(e),encoding='utf-8');raise
     runtime.update(active=True,phase='replay');write_state()
     started=time.monotonic();stop=threading.Event();errors=[]
     def collect():
-        with (out/'metrics.jsonl').open('w') as f:
+        with (out/'metrics.jsonl').open('w',encoding='utf-8') as f:
             tick=0
             while True:
+                load=list(os.getloadavg()) if hasattr(os,'getloadavg') else [0.0,0.0,0.0]
                 record={'elapsed_seconds':time.monotonic()-started,'utc':datetime.now(timezone.utc).isoformat(),
-                        'host_loadavg':os.getloadavg(),'host_headroom':host_headroom()}
+                        'host_loadavg':load,'host_headroom':host_headroom()}
                 record['collection_diagnostics']={}
                 for key,cmd in [('objects',['-n',NS,'get','deploy,pods,hpa,phpa','-o','json']),('pod_metrics',['get','--raw',f'/apis/metrics.k8s.io/v1beta1/namespaces/{NS}/pods'])]:
                     record[key],record['collection_diagnostics'][key]=collect_resource(cmd)
@@ -190,7 +222,7 @@ def run(args):
         width=min(10,args.duration-start);rate=float(row['target_rps']);count=round(rate*width)
         if count:schedule.extend((args.warmup+start+(j+.5)*width/count,'measurement') for j in range(count))
     async def replay():
-        with (out/'requests.csv').open('w') as f:
+        with (out/'requests.csv').open('w',newline='',encoding='utf-8') as f:
             writer=csv.writer(f);writer.writerow(['planned_s','dispatch_s','complete_s','latency_s','status','error','phase'])
             tasks=set()
             connector=aiohttp.TCPConnector(limit=0,force_close=True)
@@ -218,17 +250,17 @@ def run(args):
     try:asyncio.run(replay())
     finally:
         stop.set();collector.join()
-    (out/'final_objects.json').write_text(command(['-n',NS,'get','deploy,pods,hpa,phpa','-o','json']))
-    (out/'events.json').write_text(command(['-n',NS,'get','events','-o','json']))
+    (out/'final_objects.json').write_text(command(['-n',NS,'get','deploy,pods,hpa,phpa','-o','json']),encoding='utf-8')
+    (out/'events.json').write_text(command(['-n',NS,'get','events','-o','json']),encoding='utf-8')
     log_window=f"{args.warmup+args.duration+300}s"
-    (out/'operator.log').write_text(command(['-n','phpa-system','logs','deploy/predictive-horizontal-pod-autoscaler',f'--since={log_window}'],check=False))
+    (out/'operator.log').write_text(command(['-n','phpa-system','logs','deploy/predictive-horizontal-pod-autoscaler',f'--since={log_window}'],check=False),encoding='utf-8')
     metadata.update(finished_utc=datetime.now(timezone.utc).isoformat(),scheduled_requests=len(schedule),elapsed_seconds=time.monotonic()-started)
-    (out/'metadata.json').write_text(json.dumps(metadata,indent=2)+'\n')
+    (out/'metadata.json').write_text(json.dumps(metadata,indent=2)+'\n',encoding='utf-8')
     runtime['phase']='finished';state_stop.set();state_thread.join();write_state(False)
     if shutdown.is_set():
-        (out/'INTERRUPTED.json').write_text(json.dumps({'decision':'SAFETY_ABORTED','utc':datetime.now(timezone.utc).isoformat()},indent=2)+'\n')
+        (out/'INTERRUPTED.json').write_text(json.dumps({'decision':'SAFETY_ABORTED','utc':datetime.now(timezone.utc).isoformat()},indent=2)+'\n',encoding='utf-8')
         raise SystemExit(75)
-    (out/'COMPLETE').write_text('collection completed; scientific validity requires verification\n')
+    (out/'COMPLETE').write_text('collection completed; scientific validity requires verification\n',encoding='utf-8')
     print(str(out),flush=True)
 
 if __name__=='__main__':

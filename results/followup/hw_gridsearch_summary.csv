@@ -1,0 +1,7 @@
+trace,n_bins,de_default_val_mae,retuned_m8_val_mae,gridtuned_val_mae,improvement_vs_de_pct
+phpa_seasonal,42,2.818,3.899,2.085,26.01
+nasa,42,11.377,11.844,8.931,21.49
+alibaba,42,26.003,28.261,13.791,46.97
+onoff,42,17.936,23.559,16.661,7.11
+growing,42,5.561,9.396,5.893,-5.96
+stepped,120,8.752,7.793,6.523,25.47
