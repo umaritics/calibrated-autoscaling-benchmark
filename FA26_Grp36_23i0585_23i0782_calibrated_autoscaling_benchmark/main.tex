@@ -22,11 +22,14 @@
 
 \title{Baseline Calibration Versus Predictive Autoscaling in Kubernetes: A Reproducible Pattern-Stratified Benchmark}
 
-\author{Muhammad Umar, Muhammad Usman Al Haq, Basharat Hussain, Muhammad Islam$^*$%
+\author{Muhammad Umar, Muhammad Usman Al Haq, Basharat~Hussain, Suleman Khan, Farhan Aadil$^{*}$ 
 \thanks{M.~Umar and M.~Usman Al Haq are pursuing their B.S. degree in Computer Science, National University of Computer and Emerging Sciences (NUCES), Islamabad 44000, Pakistan (emails: i230782@isb.nu.edu.pk, i230585@isb.nu.edu.pk).}%
-\thanks{B.~Hussain is working with Department of Computer Science, National University of Computer and Emerging Sciences (NUCES), Islamabad 44000, Pakistan (email: basharat.hussain@isb.nu.edu.pk).}%
-\thanks{M.~Islam is working with College of Science \& Engineering, James Cook University, Cairns, QLD, Australia.}%
-\thanks{$^*$Correspondence: muhammad.islam1@jcu.edu.au}%
+\thanks{B. Hussain and S. Khan are working with Department of Computer Science, National
+University of Computer and Emerging Sciences (NUCES), Islamabad 44000, Pakistan
+(emails: basharat.hussain@isb.nu.edu.pk, suleman.khan@isb.nu.edu.pk).}%
+\thanks{F. Aadil is working with Computer Engineering Department, Sivas University of Science and Technology, Sivas, Turkey.}%
+\thanks{$^{*}$Correspondence: farhan.aaadil@sivas.edu.tr}%
+
 }
 
 \markboth{Cloud Computing Research, 2026}%
@@ -60,7 +63,17 @@ The rest of the paper is organized as follows. Section~II reviews related autosc
 
 \section{Related Work}
 
-\begin{table}[!t]
+\subsection{Reactive HPA Mechanics and Parameter Sensitivity}
+Kubernetes HPA calculates desired replicas from the ratio of observed CPU utilization to a target percentage~\cite{nguyen2020}, subject to scrape intervals and stabilization windows~\cite{carrion2022}. Default Kubernetes stabilization waits 300\,s before scaling down, yet benchmark studies often cut it to 60\,s and keep a 50\% CPU target. On medical workloads, Augustyn et al.~\cite{augustyn2024} tuned stabilization windows and kernel load estimates and lowered instantiated nodes by 15\% with no predictive model. Control-theoretic reviews treat target thresholds and rate limits as primary controller knobs~\cite{ullah2018}, not fixed defaults.
+
+Operational and benchmark evidence points the same way. Google's Autopilot uses exponentially smoothed usage windows with reactive safety margins to contain slack across production clusters~\cite{rzadca2020}. In reinforcement learning, RLScale-Bench~\cite{rlscale2026} tested six deep RL controllers against a calibrated rule-based HPA over 240 Kubernetes runs; the calibrated rule controller finished with the lowest resource cost on all six workloads.
+
+\subsection{Lightweight Smoothing and Learned Predictors}
+Exponential smoothing~\cite{holt2004,winters1960} fits inside Kubernetes operators because updates use constant memory and need no offline GPU training. Multi-seasonal Holt--Winters has been applied to cloud provisioning~\cite{shahin2016}, with automated parameter selection formalized by Hyndman and Khandakar~\cite{hyndman2008}. In Duman and Eken's PHPA setup~\cite{duman2026}, Holt--Winters runs at a 10\,s sync interval ($\alpha{=}0.9$, $\beta{=}0.2$, $\gamma{=}0.3$, seasonal period $m{=}6$), alongside offline tree and neural evaluations and a Gemini pattern classifier (96.7\% reported accuracy).
+
+Several studies substitute neural networks or tree ensembles for smoothing. Recurrent and feed-forward load forecasters have been wired into Kubernetes scalers to damp replica oscillation~\cite{mondal2023,rubak2023,annhs2025}, though direct container-trace comparisons between LSTM and ARIMA found that heavier neural models did not reliably beat simpler baselines in forecast accuracy~\cite{imdoukh2020}. Hybrid designs pair predictors with queueing or threshold logic: PAHPA combines LightGBM forecasts with a queueing correction to lower $p_{99}$ latency~\cite{pahpa2026}, and LARE-HPA adapts scaling thresholds online to trade utilization against latency~\cite{larehpa2024}. Because those evaluations benchmark against default HPA settings, controller-policy tuning and forecast quality remain entangled in their reported gains.
+
+\begin{table}[t]
 \caption{Comparison With Closest Kubernetes Autoscaling Benchmarks}
 \label{tab:rw_gap}
 \centering
@@ -83,16 +96,6 @@ ARAScaler~\cite{arascaler2025} & 4 traffic states & Default HPA & SLA/cost & Non
 \end{tabular}
 \end{adjustbox}
 \end{table}
-
-\subsection{Reactive HPA Mechanics and Parameter Sensitivity}
-Kubernetes HPA calculates desired replicas from the ratio of observed CPU utilization to a target percentage~\cite{nguyen2020}, subject to scrape intervals and stabilization windows~\cite{carrion2022}. Default Kubernetes stabilization waits 300\,s before scaling down, yet benchmark studies often cut it to 60\,s and keep a 50\% CPU target. On medical workloads, Augustyn et al.~\cite{augustyn2024} tuned stabilization windows and kernel load estimates and lowered instantiated nodes by 15\% with no predictive model. Control-theoretic reviews treat target thresholds and rate limits as primary controller knobs~\cite{ullah2018}, not fixed defaults.
-
-Operational and benchmark evidence points the same way. Google's Autopilot uses exponentially smoothed usage windows with reactive safety margins to contain slack across production clusters~\cite{rzadca2020}. In reinforcement learning, RLScale-Bench~\cite{rlscale2026} tested six deep RL controllers against a calibrated rule-based HPA over 240 Kubernetes runs; the calibrated rule controller finished with the lowest resource cost on all six workloads.
-
-\subsection{Lightweight Smoothing and Learned Predictors}
-Exponential smoothing~\cite{holt2004,winters1960} fits inside Kubernetes operators because updates use constant memory and need no offline GPU training. Multi-seasonal Holt--Winters has been applied to cloud provisioning~\cite{shahin2016}, with automated parameter selection formalized by Hyndman and Khandakar~\cite{hyndman2008}. In Duman and Eken's PHPA setup~\cite{duman2026}, Holt--Winters runs at a 10\,s sync interval ($\alpha{=}0.9$, $\beta{=}0.2$, $\gamma{=}0.3$, seasonal period $m{=}6$), alongside offline tree and neural evaluations and a Gemini pattern classifier (96.7\% reported accuracy).
-
-Several studies substitute neural networks or tree ensembles for smoothing. Recurrent and feed-forward load forecasters have been wired into Kubernetes scalers to damp replica oscillation~\cite{mondal2023,rubak2023,annhs2025}, though direct container-trace comparisons between LSTM and ARIMA found that heavier neural models did not reliably beat simpler baselines in forecast accuracy~\cite{imdoukh2020}. Hybrid designs pair predictors with queueing or threshold logic: PAHPA combines LightGBM forecasts with a queueing correction to lower $p_{99}$ latency~\cite{pahpa2026}, and LARE-HPA adapts scaling thresholds online to trade utilization against latency~\cite{larehpa2024}. Because those evaluations benchmark against default HPA settings, controller-policy tuning and forecast quality remain entangled in their reported gains.
 
 \subsection{Burst-Aware, Regime-Adaptive, and RL Scaling}
 Sharp traffic spikes expose reactive scrape lag. Burst-aware designs detect spike onset early on microservice traces~\cite{abdullah2022} or rely on stacked ensembles to protect tail-latency SLOs~\cite{base2026}. Regime-adaptive frameworks route workloads across multiple rules: ARAScaler switches policies across four traffic states using ETimeMixer~\cite{arascaler2025}, and AAPA classifies over 300,000 Azure Functions windows into spike, periodic, ramp, and stationary archetypes while introducing REI~\cite{aapa2025}. On spike archetypes, AAPA cuts SLO violations by up to 50\% at $2\times$ to $8\times$ the resource footprint.
