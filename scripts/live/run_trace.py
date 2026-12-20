@@ -22,6 +22,9 @@ POLICIES={
     'static_equal':'static-equal-capacity.yaml',
     'hpa_target60':'hpa-target60.yaml',
     'hpa_target80':'hpa-target80.yaml',
+    'hpa_target50':'hpa-target50.yaml',
+    'hpa_target65':'hpa-target65.yaml',
+    'hpa_target75':'hpa-target75.yaml',
     'hpa_tuned_min7':'hpa-tuned-min7.yaml',
     'hpa_tuned_min5':'hpa-tuned-min5.yaml',
     'hpa_tuned_min2':'hpa-tuned-min2.yaml',
@@ -131,11 +134,14 @@ def host_headroom():
             except OSError:pass
     return info
 
-def reset(arm,out,static_replicas=None):
+def reset(arm,out,static_replicas=None,manifest_path=None):
+    manifest = Path(manifest_path) if manifest_path else (ROOT/'manifests/sample-app.yaml')
+    if not manifest.is_absolute():
+        manifest = ROOT / manifest
     command(['-n',NS,'delete','hpa,phpa','--all','--ignore-not-found=true'])
     command(['-n',NS,'delete','deployment','php-apache','--ignore-not-found=true','--wait=true'])
     command(['-n',NS,'wait','--for=delete','pod','-l','run=php-apache','--timeout=90s'],check=False)
-    command(['-n',NS,'apply','-f',str(ROOT/'manifests/sample-app.yaml')])
+    command(['-n',NS,'apply','-f',str(manifest)])
     command(['-n',NS,'patch','svc','php-apache','-p','{"spec":{"type":"NodePort","ports":[{"port":80,"targetPort":80,"nodePort":30080}]}}'])
     if arm in STATIC_ARMS:
         replicas=int(static_replicas or 0)
@@ -146,7 +152,7 @@ def reset(arm,out,static_replicas=None):
         # Marker ConfigMap only; no HPA/PHPA controller is applied.
         command(['-n',NS,'apply','-f',str(ROOT/'policies'/POLICIES[arm])])
     else:
-        command(['-n',NS,'rollout','status','deploy/php-apache','--timeout=120s'])
+        command(['-n',NS,'rollout','status','deploy/php-apache','--timeout=180s'])
         # Unique CR UID and fresh process prevent predictor state crossing trials.
         if arm in PREDICTIVE_ARMS:
             command(['-n','phpa-system','rollout','restart','deploy/predictive-horizontal-pod-autoscaler'])
@@ -170,9 +176,11 @@ def run(args):
         if isinstance(value,Path):
             return str(value.relative_to(ROOT)) if value.is_relative_to(ROOT) else str(value)
         return value
+    manifest_rel = args.manifest
+    manifest_file = Path(manifest_rel) if Path(manifest_rel).is_absolute() else (ROOT / manifest_rel)
     metadata={key:portable_arg(value) for key,value in vars(args).items()}|{'started_utc':datetime.now(timezone.utc).isoformat(),'runner_sha256':hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),'trace_sha256':hashlib.sha256(trace.read_bytes()).hexdigest(),
                         'policy_sha256':hashlib.sha256((ROOT/'policies'/POLICIES[args.arm]).read_bytes()).hexdigest(),
-                        'workload_sha256':hashlib.sha256((ROOT/'manifests/sample-app.yaml').read_bytes()).hexdigest()}
+                        'workload_sha256':hashlib.sha256(manifest_file.read_bytes()).hexdigest()}
     (out/'metadata.json').write_text(json.dumps(metadata,indent=2),encoding='utf-8')
     shutdown=threading.Event();inflight={'count':0};state_path=args.runtime_state;state_stop=threading.Event()
     runtime={'active':False,'phase':'reset'}
@@ -192,7 +200,7 @@ def run(args):
     def publish_state():
         while not state_stop.wait(.25):write_state()
     state_thread=threading.Thread(target=publish_state,daemon=True);state_thread.start()
-    try:reset(args.arm,out,static_replicas=args.static_replicas)
+    try:reset(args.arm,out,static_replicas=args.static_replicas,manifest_path=args.manifest)
     except Exception as e:
         state_stop.set();state_thread.join();write_state(False)
         (out/'FAILED.txt').write_text(str(e),encoding='utf-8');raise
@@ -254,6 +262,9 @@ def run(args):
     (out/'events.json').write_text(command(['-n',NS,'get','events','-o','json']),encoding='utf-8')
     log_window=f"{args.warmup+args.duration+300}s"
     (out/'operator.log').write_text(command(['-n','phpa-system','logs','deploy/predictive-horizontal-pod-autoscaler',f'--since={log_window}'],check=False),encoding='utf-8')
+    raw_pod_logs=command(['-n',NS,'logs','-l','run=php-apache','--prefix=true','--tail=-1'],check=False)
+    cold_lines=[line for line in raw_pod_logs.splitlines() if 'COLD_START_DELAY_S=' in line]
+    (out/'pod_startup_logs.txt').write_text('\n'.join(cold_lines)+('\n' if cold_lines else ''),encoding='utf-8')
     metadata.update(finished_utc=datetime.now(timezone.utc).isoformat(),scheduled_requests=len(schedule),elapsed_seconds=time.monotonic()-started)
     (out/'metadata.json').write_text(json.dumps(metadata,indent=2)+'\n',encoding='utf-8')
     runtime['phase']='finished';state_stop.set();state_thread.join();write_state(False)
@@ -270,6 +281,8 @@ if __name__=='__main__':
     p.add_argument('--max-inflight',type=int,default=2048);p.add_argument('--runtime-state',type=Path)
     p.add_argument('--static-replicas',type=int,default=0,
                    help='Fixed replica count for static_equal arm (matched capacity control).')
+    p.add_argument('--manifest',default='manifests/sample-app.yaml',
+                   help='Workload manifest path relative to repo root.')
     args=p.parse_args()
     # Stepped traces may need a longer predeclared window so a full low plateau
     # outlasts the unchanged 300 s tuned-HPA scale-down stabilization window.
