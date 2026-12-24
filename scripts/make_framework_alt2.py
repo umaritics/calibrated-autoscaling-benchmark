@@ -415,7 +415,7 @@ box(E3X, E3Y, E3W, E3H, fill="FFFFFF", line=EMERALD, lw=1.1, radius=0.07)
 text((E3X + 0.08, E3Y + 0.04, E3W - 0.16, 0.26),
      [[("Key Tradeoffs", {"bold": True, "color": EMERALD, "size": 12.0})]], margins=(0, 0, 0, 0))
 text((E3X + 0.08, E3Y + 0.34, E3W - 0.16, 0.86),
-     [[("Seasonal:", {"bold": True, "color": BLUE, "size": 11.0}), (" 65\u201375% knee", {"size": 11.0})],
+     [[("Seasonal:", {"bold": True, "color": BLUE, "size": 11.0}), (" 70\u201375% band", {"size": 11.0})],
       [("Burst:", {"bold": True, "color": EMERALD, "size": 11.0}), (" min-5 0% err", {"size": 11.0})],
       [("Break-even:", {"bold": True, "color": AMBER, "size": 10.6}), (" 7\u201313 min", {"size": 10.6})]],
      margins=(0, 0, 0, 0), spacing=1.02)
