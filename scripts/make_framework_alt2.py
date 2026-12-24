@@ -224,7 +224,7 @@ draw_k8s_wheel(0.40, 0.31, r=0.15, fill="38BDF8")
 text((0.64, 0.08, 7.6, 0.46),
      [[("Calibrated Kubernetes Autoscaling Benchmark Architecture", {"bold": True, "color": "FFFFFF", "size": 14.5})]],
      anchor=MSO_ANCHOR.MIDDLE, margins=(0, 0, 0, 0))
-tag(8.38, 0.16, 2.98, 0.30, "18 Policies  |  339 Live QoS Runs", "1E40AF", "E0F2FE", size=11.0)
+tag(8.38, 0.16, 2.98, 0.30, "21 Policies  |  515 Live QoS Runs", "1E40AF", "E0F2FE", size=11.0)
 
 PX = 0.12
 PW = 8.48
@@ -247,7 +247,7 @@ text((M1X + 0.08, M1Y, M1W - 0.16, 0.32),
      anchor=MSO_ANCHOR.MIDDLE, margins=(0, 0, 0, 0))
 text((M1X + 0.08, M1Y + 0.36, M1W - 0.16, 1.24),
      [[("\u2022 Soft 50% [2] vs. Tuned 70%", {"bold": True, "color": NAVY, "size": 11.5})],
-      [("\u2022 50\u201380% target sweep", {"size": 11.4})],
+      [("\u2022 50\u201380% frontier (6 targets)", {"size": 11.4})],
       [("\u2022 1-factor knob ablations", {"size": 11.4})],
       [("\u2022 Matched floor: 5 or 7 pods", {"bold": True, "color": EMERALD, "size": 11.4})]],
      margins=(0, 0, 0, 0), spacing=1.02)
@@ -351,7 +351,7 @@ hx, hy = K2X + 0.18, K2Y + 1.40
 poly([(hx, hy), (hx + 0.10, hy), (hx + 0.15, hy - 0.12), (hx + 0.21, hy + 0.10),
       (hx + 0.26, hy - 0.05), (hx + 0.31, hy), (hx + 0.40, hy)], ROSE, lw=1.5)
 text((K2X + 0.64, K2Y + 1.16, K2W - 0.78, 0.48),
-     [[("Readiness delay: 5 / 15 / 25 s", {"bold": True, "color": ROSE, "size": 11.4})],
+     [[("Cold start: 5/15/25 s + U/LogN", {"bold": True, "color": ROSE, "size": 11.2})],
       [("200m req / 500m limit CPU", {"color": SLATE, "size": 11.0})]],
      margins=(0, 0, 0, 0), spacing=0.92)
 
@@ -396,7 +396,7 @@ text((E1X + 0.08, E1Y + 0.04, E1W - 0.16, 0.26),
      [[("15-Check Integrity Gate", {"bold": True, "color": EMERALD, "size": 12.0})]], margins=(0, 0, 0, 0))
 tag(E1X + 0.10, E1Y + 0.34, 2.54, 0.25, "7 Client Checks \u2192 REJECT", ROSE, "FFFFFF", size=10.8)
 tag(E1X + 0.10, E1Y + 0.63, 2.54, 0.25, "8 Cluster Checks \u2192 INCONCL.", AMBER, "FFFFFF", size=10.8)
-tag(E1X + 0.10, E1Y + 0.92, 2.54, 0.25, "339 / 339 Passed \u2192 ACCEPT", EMERALD, "FFFFFF", size=10.8)
+tag(E1X + 0.10, E1Y + 0.92, 2.54, 0.25, "515 / 515 Passed \u2192 ACCEPT", EMERALD, "FFFFFF", size=10.8)
 
 # Stage 3B: SLO-Feasible Metrics
 E2X, E2Y, E2W, E2H = E1X + E1W + 0.24, P3Y + 0.12, 2.56, 1.24
@@ -404,9 +404,9 @@ box(E2X, E2Y, E2W, E2H, fill="FFFFFF", line=STEEL, lw=1.1, radius=0.07)
 text((E2X + 0.08, E2Y + 0.04, E2W - 0.16, 0.26),
      [[("Metrics & Statistics", {"bold": True, "color": NAVY, "size": 12.0})]], margins=(0, 0, 0, 0))
 text((E2X + 0.08, E2Y + 0.34, E2W - 0.16, 0.86),
-     [[("\u2022 Error %, p95, ready pod-s", {"size": 11.2})],
+     [[("\u2022 Err %, p95/p99, 3 SLOs", {"size": 11.2})],
       [("\u2022 REI & SLO-feasible REI", {"bold": True, "color": TEAL, "size": 11.2}), ("\u03b5", {"sub": True, "bold": True, "color": TEAL, "size": 9.8})],
-      [("\u2022 Bootstrap 95% CIs", {"size": 11.2})]],
+      [("\u2022 95% CIs & 2-way ANOVA", {"size": 11.2})]],
      margins=(0, 0, 0, 0), spacing=1.02)
 
 # Stage 3C: Key Findings Output
@@ -415,9 +415,9 @@ box(E3X, E3Y, E3W, E3H, fill="FFFFFF", line=EMERALD, lw=1.1, radius=0.07)
 text((E3X + 0.08, E3Y + 0.04, E3W - 0.16, 0.26),
      [[("Key Tradeoffs", {"bold": True, "color": EMERALD, "size": 12.0})]], margins=(0, 0, 0, 0))
 text((E3X + 0.08, E3Y + 0.34, E3W - 0.16, 0.86),
-     [[("Seasonal:", {"bold": True, "color": BLUE, "size": 11.0}), (" 70% wins", {"size": 11.0})],
+     [[("Seasonal:", {"bold": True, "color": BLUE, "size": 11.0}), (" 65\u201375% knee", {"size": 11.0})],
       [("Burst:", {"bold": True, "color": EMERALD, "size": 11.0}), (" min-5 0% err", {"size": 11.0})],
-      [("30 min:", {"bold": True, "color": AMBER, "size": 11.0}), (" +50% valley", {"size": 11.0})]],
+      [("Break-even:", {"bold": True, "color": AMBER, "size": 10.6}), (" 7\u201313 min", {"size": 10.6})]],
      margins=(0, 0, 0, 0), spacing=1.02)
 
 arrow(E1X + E1W + 0.02, P3Y + 0.74, E2X - 0.02, P3Y + 0.74, color=EMERALD, lw=1.9)
@@ -425,7 +425,7 @@ arrow(E2X + E2W + 0.02, P3Y + 0.74, E3X - 0.02, P3Y + 0.74, color=EMERALD, lw=1.
 
 # Vertical connectors Plane 2 -> Plane 3
 arrow(W2X + W2W / 2, P2Y + P2H + 0.02, W2X + W2W / 2, P3Y - 0.02, color=BLUE, lw=2.0, dash=MSO_LINE.DASH)
-tag(W2X - 0.08, P2Y + P2H + 0.06, 2.66, 0.26, "HTTP Request Logs (p95)", BLUE, "FFFFFF", size=10.8)
+tag(W2X - 0.08, P2Y + P2H + 0.06, 2.66, 0.26, "HTTP Logs (p95/p99/SLO)", BLUE, "FFFFFF", size=10.6)
 
 arrow(S2X + 0.40, P2Y + P2H + 0.02, S2X + 0.40, P3Y - 0.02, color=TEAL, lw=2.0)
 tag(S2X - 1.25, P2Y + P2H + 0.06, 2.68, 0.26, "Pod, CPU & Host Logs", TEAL, "FFFFFF", size=10.8)
@@ -440,10 +440,10 @@ text((RAIL_X + 0.06, P1Y, RAIL_W - 0.12, 0.38),
      align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE, margins=(0, 0, 0, 0))
 
 campaigns = [
-    ("1. Core & Ablations", "155 Accepted Runs", VIOLET, VIOLET_BG, "8-vCPU kind: Phases A\u2013F"),
-    ("2. Extended Suite", "184 Accepted Runs", AMBER, AMBER_BG, "4-vCPU: Linear, Azure, cold"),
-    ("3. Multi-Pattern B", "22 Accepted Runs", TEAL, TEAL_BG, "NASA, Alibaba, 4 patterns"),
-    ("4. Protocol A", "18 Capacity Runs", BLUE, BLUE_BG, "120 s historical baseline"),
+    ("1. Core & Ablations", "155 Accepted Runs", VIOLET, VIOLET_BG, "Unified 4-vCPU: Phases A\u2013F"),
+    ("2. Extended Suite", "184 Accepted Runs", AMBER, AMBER_BG, "Cadence, Linear, Azure, cold"),
+    ("3. R2 Expansion", "176 Accepted Runs", ROSE, ROSE_BG, "Frontier, ANOVA, U/LogN, BE"),
+    ("4. Multi-Pat. & Hist.", "22 + 18 Runs", BLUE, BLUE_BG, "8-vCPU replays + 120 s cap."),
     ("5. Offline Audits", "600 D1 + 42 D2", EMERALD, EMERALD_BG, "Rolling MAE & trace audit"),
 ]
 
