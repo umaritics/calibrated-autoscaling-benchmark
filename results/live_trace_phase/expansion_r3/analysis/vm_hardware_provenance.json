@@ -1,0 +1,46 @@
+{
+  "nproc": 4,
+  "uname": "Linux vps-6897b571-vps-ovh-net 6.12.95+deb13-cloud-amd64 #1 SMP PREEMPT_DYNAMIC Debian 6.12.95-1 (2026-07-04) x86_64 GNU/Linux",
+  "lscpu": "Architecture:                            x86_64\nCPU op-mode(s):                          32-bit, 64-bit\nAddress sizes:                           40 bits physical, 48 bits virtual\nByte Order:                              Little Endian\nCPU(s):                                  4\nOn-line CPU(s) list:                     0-3\nVendor ID:                               GenuineIntel\nModel name:                              Intel Core Processor (Haswell, no TSX)\nCPU family:                              6\nModel:                                   60\nThread(s) per core:                      1\nCore(s) per socket:                      1\nSocket(s):                               4\nStepping:                                1\nBogoMIPS:                                6199.99\nFlags:                                   fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush mmx fxsr sse sse2 syscall nx rdtscp lm constant_tsc rep_good nopl xtopology cpuid tsc_known_freq pni pclmulqdq vmx ssse3 fma cx16 pcid sse4_1 sse4_2 x2apic movbe popcnt tsc_deadline_timer aes xsave avx f16c rdrand hypervisor lahf_lm abm cpuid_fault pti tpr_shadow flexpriority ept vpid ept_ad fsgsbase bmi1 avx2 smep bmi2 erms invpcid xsaveopt arat vnmi md_clear\nVirtualization:                          VT-x\nHypervisor vendor:                       KVM\nVirtualization type:                     full\nL1d cache:                               128 KiB (4 instances)\nL1i cache:                               128 KiB (4 instances)\nL2 cache:                                16 MiB (4 instances)\nL3 cache:                                64 MiB (4 instances)\nNUMA node(s):                            1\nNUMA node0 CPU(s):                       0-3\nVulnerability Gather data sampling:      Not affected\nVulnerability Indirect target selection: Mitigation; Aligned branch/return thunks\nVulnerability Itlb multihit:             KVM: Mitigation: Split huge pages\nVulnerability L1tf:                      Mitigation; PTE Inversion; VMX conditional cache flushes, SMT disabled\nVulnerability Mds:                       Mitigation; Clear CPU buffers; SMT Host state unknown\nVulnerability Meltdown:                  Mitigation; PTI\nVulnerability Mmio stale data:           Unknown: No mitigations\nVulnerability Reg file data sampling:    Not affected\nVulnerability Retbleed:                  Not affected\nVulnerability Spec rstack overflow:      Not affected\nVulnerability Spec store bypass:         Vulnerable\nVulnerability Spectre v1:                Mitigation; usercopy/swapgs barriers and __user pointer sanitization\nVulnerability Spectre v2:                Mitigation; Retpolines; STIBP disabled; RSB filling; PBRSB-eIBRS Not affected; BHI Retpoline\nVulnerability Srbds:                     Unknown: Dependent on hypervisor status\nVulnerability Tsa:                       Not affected\nVulnerability Tsx async abort:           Not affected\nVulnerability Vmscape:                   Not affected",
+  "meminfo": {
+    "MemTotal": "7944060 kB",
+    "SwapTotal": "4194300 kB"
+  },
+  "kind_version": "kind v0.27.0 go1.23.6 linux/amd64",
+  "kubernetes_nodes": [
+    {
+      "name": "calibrated-live-control-plane",
+      "kubeletVersion": "v1.32.2",
+      "containerRuntimeVersion": "containerd://2.0.3",
+      "capacity": {
+        "cpu": "4",
+        "ephemeral-storage": "77195840Ki",
+        "hugepages-2Mi": "0",
+        "memory": "7944060Ki",
+        "pods": "110"
+      },
+      "allocatable": {
+        "cpu": "4",
+        "ephemeral-storage": "77195840Ki",
+        "hugepages-2Mi": "0",
+        "memory": "7944060Ki",
+        "pods": "110"
+      }
+    }
+  ],
+  "docker_images_digests": [
+    "halite-api:latest\tsha256:c35356b8a3253ee34277c09733b8a1e0e09c0001bb15e973b15850becd7a53b9",
+    "clamav/clamav:1.4\tsha256:b7357e2c1c59480628839df301b0d27923561389b36cf341911e1dd9e02cdd05",
+    "postgres:16-alpine\tsha256:f377d590e5474681d4d7838635031a2b50647923b7abfa803ce9b5ff35d5c663",
+    "node:22-bookworm-slim\tsha256:83f487e0a63425e5b4d146fb5e5be574bcbe1b7b843d3ebafdd95eaf7767a7e5",
+    "resumator-backend-api:latest\tsha256:1e24999e1a15a687da3ca00dac48d9c1deaa3d7784104d0f9b82e88be0196657",
+    "directus-instance-directus:latest\tsha256:8c7568785d9f7d9cc24a3e165ed5f463455012843955caf9ba38b64dfe00ba4d",
+    "postgres:15-alpine\tsha256:3d0f7584ed7d04e27fa050d6683a74746608faf21f202be78460d679cc56461f",
+    "eclipse-mosquitto:2\tsha256:6f8d8a947c506f8a2290ec65cd4bd2bc7cb4d43fb5f6271f861cb013e2ef9797",
+    "docker.n8n.io/n8nio/n8n:latest\tsha256:fdf1e22bc04a03e38da41da5a56ba9b9a48510f480874290ea9c180844cbdb0c",
+    "ollama/ollama:0.9.6\tsha256:f478761c18fea69b1624e095bce0f8aab06825d09ccabcd0f88828db0df185ce",
+    "kindest/node:v1.32.2\tsha256:142f543559cc55d64e1ab9341df08e5ced84bd2e893736da8f51320f26f5950b",
+    "ollama/ollama:0.5.7\tsha256:7e672211886f8bd4448a98ed577e26c816b9e8b052112860564afaa2c105800e",
+    "ghcr.io/project-osrm/osrm-backend:v5.27.1\tsha256:855614a38f464b0558a2ad6eaa7cb8c139f39887da9b38b485ce453c6e6e6124"
+  ]
+}

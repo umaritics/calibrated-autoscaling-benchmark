@@ -25,6 +25,7 @@ POLICIES={
     'hpa_target50':'hpa-target50.yaml',
     'hpa_target65':'hpa-target65.yaml',
     'hpa_target75':'hpa-target75.yaml',
+    'hpa_target70_uncapped_down300':'hpa-target70-uncapped-down300.yaml',
     'hpa_tuned_min7':'hpa-tuned-min7.yaml',
     'hpa_tuned_min5':'hpa-tuned-min5.yaml',
     'hpa_tuned_min2':'hpa-tuned-min2.yaml',
