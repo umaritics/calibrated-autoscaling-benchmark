@@ -28,3 +28,32 @@ output/
 *.out
 *.toc
 *.synctex.gz
+
+# Local-only internal docs, handoffs, course materials, and review responses
+/HANDOFF_Dataset_Phase.md
+/SUBMIT.md
+/potential_follow_up.md
+/Review/
+/docs/course/
+/docs/FUTURE_AZURE.md
+/docs/LOCAL_EVIDENCE_RETENTION.md
+/docs/OVERNIGHT_RUN.md
+/docs/PANEL_RESPONSE_CHECKLIST.md
+/docs/PANEL_REVISION_PLAN.md
+/docs/R2_MANUSCRIPT_UPDATES.md
+/docs/R2_RESPONSE_TO_SUGGESTIONS.md
+/docs/R3_RESULTS_SUMMARY.md
+/docs/RESEARCH_EXPANSION_PLAN.md
+/docs/STATUS_DATASET_PHASE.md
+/docs/SuggestionsG036.txt
+/docs/VM_AGENT_HANDOFF.md
+
+# Local-only unused/duplicate paper artifacts and alternate figure drafts
+/FA26_Grp36_23i0585_23i0782_calibrated_autoscaling_benchmark/G36_23i0585_23i0782_calibrated_autoscaling_benchmark.pdf
+/FA26_Grp36_23i0585_23i0782_calibrated_autoscaling_benchmark/figures/alternates/fig_framework_alt1.*
+/FA26_Grp36_23i0585_23i0782_calibrated_autoscaling_benchmark/figures/alternates/fig_framework_alt2.pdf
+/FA26_Grp36_23i0585_23i0782_calibrated_autoscaling_benchmark/figures/alternates/fig_framework_alt2.png
+/FA26_Grp36_23i0585_23i0782_calibrated_autoscaling_benchmark/figures/fig_architecture.pdf
+/FA26_Grp36_23i0585_23i0782_calibrated_autoscaling_benchmark/figures/fig_framework.*
+/FA26_Grp36_23i0585_23i0782_calibrated_autoscaling_benchmark/figures/framework_diagram.tex
+/FA26_Grp36_23i0585_23i0782_calibrated_autoscaling_benchmark/figures/fig_r2_coldstart_breakeven.png
