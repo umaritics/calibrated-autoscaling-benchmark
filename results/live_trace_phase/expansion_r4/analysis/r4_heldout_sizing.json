@@ -1,0 +1,22 @@
+{
+  "n_train_scenarios": 100,
+  "single_pod_capacity": {
+    "c_pod_70pct_target_rps": 15.24,
+    "c_pod_limit_sustainable_rps": 22.0,
+    "seasonal_peak_80_max_ready_mean": 5.25
+  },
+  "heldout_80rps_design": {
+    "train_p95_rps_mean": 41.91,
+    "train_p99_rps_mean": 59.88,
+    "train_peak_rps": 80.0,
+    "apriori_limit_static_pods": 4,
+    "apriori_70pct_floor_pods": 6
+  },
+  "heldout_140rps_design": {
+    "train_p95_rps_mean": 63.82,
+    "train_p99_rps_mean": 99.77,
+    "train_peak_rps": 140.0,
+    "apriori_limit_static_pods": 7,
+    "apriori_70pct_floor_pods": 10
+  }
+}

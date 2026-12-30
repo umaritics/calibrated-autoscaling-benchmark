@@ -1,0 +1,92 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: php-apache-config
+data:
+  index.php: |
+    <?php
+      // I/O-bound microservice workload: disk write/fsync-style flush + read + blocking I/O wait + light JSON/CPU work
+      $tmp = tempnam(sys_get_temp_dir(), 'io_');
+      $payload = json_encode(['ts' => microtime(true), 'pad' => str_repeat('A', 32768)]);
+      $fp = fopen($tmp, 'wb');
+      if ($fp) {
+        fwrite($fp, $payload);
+        fflush($fp);
+        fclose($fp);
+      }
+      $readback = file_get_contents($tmp);
+      $decoded = json_decode($readback, true);
+      @unlink($tmp);
+      // 8 ms simulated downstream DB/storage I/O wait
+      usleep(8000);
+      // Light request-handling CPU work so metrics-server reflects concurrency
+      $x = 0.0001;
+      for ($i = 0; $i <= 120000; $i++) {
+        $x += sqrt($x);
+      }
+      echo "OK!";
+    ?>
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: php-apache
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      run: php-apache
+  template:
+    metadata:
+      labels:
+        run: php-apache
+    spec:
+      containers:
+        - name: php-apache
+          image: php:8.2-apache
+          ports:
+            - containerPort: 80
+          resources:
+            requests:
+              cpu: 200m
+              memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 128Mi
+          volumeMounts:
+            - name: php-config
+              mountPath: /var/www/html
+            - name: io-scratch
+              mountPath: /tmp
+          readinessProbe:
+            httpGet:
+              path: /index.php
+              port: 80
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet:
+              path: /index.php
+              port: 80
+            initialDelaySeconds: 15
+            periodSeconds: 10
+            timeoutSeconds: 5
+      volumes:
+        - name: php-config
+          configMap:
+            name: php-apache-config
+        - name: io-scratch
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: php-apache
+spec:
+  selector:
+    run: php-apache
+  ports:
+    - port: 80
+      targetPort: 80
+      protocol: TCP

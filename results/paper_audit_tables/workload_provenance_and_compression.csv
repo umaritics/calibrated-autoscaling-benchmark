@@ -1,0 +1,10 @@
+workload,file,native_unit,native_bin_s,replay_bin_s,compression_factor,native_bin_to_scrape15s,replay_bin_to_scrape15s,mean_15s_rel_jump_pct,p95_15s_rel_jump_pct,lag1_autocorr,rps_min,rps_max
+D1 Synthetic Seasonal,seasonal_qos_300s.csv,15 min pod_count proxy,900,10,90,60.0,0.67,3.85,8.27,0.9932,20.0,80.0
+D1 Synthetic Burst,burst_qos_300s.csv,15 min pod_count proxy,900,10,90,60.0,0.67,3.95,10.43,0.9986,20.0,80.0
+D1 Synthetic On/off (s81),onoff_d1_s81.csv,15 min pod_count proxy,900,10,90,60.0,0.67,11.78,51.28,0.7547,30.77,120.0
+D1 Synthetic Stepped (s62),stepped_d1_s62.csv,15 min pod_count proxy,900,10,90,60.0,0.67,2.49,12.05,0.9655,20.0,120.0
+NASA Jul 1995 HTTP,nasa.csv,15 min HTTP req count,900,10,90,60.0,0.67,7.33,18.38,0.8846,33.88,120.0
+Alibaba 2018 c_1,alibaba.csv,Irregular ~10s CPU %,10,10,1,0.67,0.67,23.56,72.76,0.3655,6.21,120.0
+Azure LLM 2024 Diurnal,azure_llm_diurnal_300s.csv,10s trace RPS,10,10,1,0.67,0.67,14.13,28.07,0.0915,20.0,60.0
+Azure LLM 2024 Burst,azure_llm_burst_300s.csv,10s trace RPS,10,10,1,0.67,0.67,15.51,35.25,0.6062,15.0,85.0
+30-min Composite,composite_30m.csv,10s synthetic RPS,10,10,1,0.67,0.67,5.8,24.4,0.931,10.0,85.0

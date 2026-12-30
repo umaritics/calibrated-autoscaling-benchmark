@@ -1,0 +1,194 @@
+[
+  {
+    "run": "task4b_multinode_3node/burst_qos_300s/repeat1/calibrated_hpa",
+    "pods_by_node": {
+      "calibrated-multinode-worker": 2,
+      "calibrated-multinode-worker2": 1
+    },
+    "distinct_nodes": 2
+  },
+  {
+    "run": "task4b_multinode_3node/burst_qos_300s/repeat1/holtwinters",
+    "pods_by_node": {
+      "calibrated-multinode-worker": 5,
+      "calibrated-multinode-worker2": 5
+    },
+    "distinct_nodes": 2
+  },
+  {
+    "run": "task4b_multinode_3node/burst_qos_300s/repeat1/hpa_tuned_min5",
+    "pods_by_node": {
+      "calibrated-multinode-worker2": 3,
+      "calibrated-multinode-worker": 2
+    },
+    "distinct_nodes": 2
+  },
+  {
+    "run": "task4b_multinode_3node/burst_qos_300s/repeat1/strawman_hpa",
+    "pods_by_node": {
+      "calibrated-multinode-worker": 2,
+      "calibrated-multinode-worker2": 1
+    },
+    "distinct_nodes": 2
+  },
+  {
+    "run": "task4b_multinode_3node/burst_qos_300s/repeat2/calibrated_hpa",
+    "pods_by_node": {
+      "calibrated-multinode-worker": 1,
+      "calibrated-multinode-worker2": 1
+    },
+    "distinct_nodes": 2
+  },
+  {
+    "run": "task4b_multinode_3node/burst_qos_300s/repeat2/holtwinters",
+    "pods_by_node": {
+      "calibrated-multinode-worker": 2,
+      "calibrated-multinode-worker2": 3
+    },
+    "distinct_nodes": 2
+  },
+  {
+    "run": "task4b_multinode_3node/burst_qos_300s/repeat2/hpa_tuned_min5",
+    "pods_by_node": {
+      "calibrated-multinode-worker2": 3,
+      "calibrated-multinode-worker": 2
+    },
+    "distinct_nodes": 2
+  },
+  {
+    "run": "task4b_multinode_3node/burst_qos_300s/repeat2/strawman_hpa",
+    "pods_by_node": {
+      "calibrated-multinode-worker": 2,
+      "calibrated-multinode-worker2": 1
+    },
+    "distinct_nodes": 2
+  },
+  {
+    "run": "task4b_multinode_3node/burst_qos_300s/repeat3/calibrated_hpa",
+    "pods_by_node": {
+      "calibrated-multinode-worker": 2,
+      "calibrated-multinode-worker2": 2
+    },
+    "distinct_nodes": 2
+  },
+  {
+    "run": "task4b_multinode_3node/burst_qos_300s/repeat3/holtwinters",
+    "pods_by_node": {
+      "calibrated-multinode-worker2": 2,
+      "calibrated-multinode-worker": 3
+    },
+    "distinct_nodes": 2
+  },
+  {
+    "run": "task4b_multinode_3node/burst_qos_300s/repeat3/hpa_tuned_min5",
+    "pods_by_node": {
+      "calibrated-multinode-worker2": 3,
+      "calibrated-multinode-worker": 2
+    },
+    "distinct_nodes": 2
+  },
+  {
+    "run": "task4b_multinode_3node/burst_qos_300s/repeat3/strawman_hpa",
+    "pods_by_node": {
+      "calibrated-multinode-worker2": 2,
+      "calibrated-multinode-worker": 1
+    },
+    "distinct_nodes": 2
+  },
+  {
+    "run": "task4b_multinode_3node/seasonal_qos_300s/repeat1/calibrated_hpa",
+    "pods_by_node": {
+      "calibrated-multinode-worker2": 3,
+      "calibrated-multinode-worker": 3
+    },
+    "distinct_nodes": 2
+  },
+  {
+    "run": "task4b_multinode_3node/seasonal_qos_300s/repeat1/holtwinters",
+    "pods_by_node": {
+      "calibrated-multinode-worker2": 4,
+      "calibrated-multinode-worker": 5
+    },
+    "distinct_nodes": 2
+  },
+  {
+    "run": "task4b_multinode_3node/seasonal_qos_300s/repeat1/hpa_tuned_min5",
+    "pods_by_node": {
+      "calibrated-multinode-worker": 3,
+      "calibrated-multinode-worker2": 3
+    },
+    "distinct_nodes": 2
+  },
+  {
+    "run": "task4b_multinode_3node/seasonal_qos_300s/repeat1/strawman_hpa",
+    "pods_by_node": {
+      "calibrated-multinode-worker": 4,
+      "calibrated-multinode-worker2": 4
+    },
+    "distinct_nodes": 2
+  },
+  {
+    "run": "task4b_multinode_3node/seasonal_qos_300s/repeat2/calibrated_hpa",
+    "pods_by_node": {
+      "calibrated-multinode-worker2": 3,
+      "calibrated-multinode-worker": 2
+    },
+    "distinct_nodes": 2
+  },
+  {
+    "run": "task4b_multinode_3node/seasonal_qos_300s/repeat2/holtwinters",
+    "pods_by_node": {
+      "calibrated-multinode-worker2": 5,
+      "calibrated-multinode-worker": 5
+    },
+    "distinct_nodes": 2
+  },
+  {
+    "run": "task4b_multinode_3node/seasonal_qos_300s/repeat2/hpa_tuned_min5",
+    "pods_by_node": {
+      "calibrated-multinode-worker": 3,
+      "calibrated-multinode-worker2": 3
+    },
+    "distinct_nodes": 2
+  },
+  {
+    "run": "task4b_multinode_3node/seasonal_qos_300s/repeat2/strawman_hpa",
+    "pods_by_node": {
+      "calibrated-multinode-worker2": 4,
+      "calibrated-multinode-worker": 3
+    },
+    "distinct_nodes": 2
+  },
+  {
+    "run": "task4b_multinode_3node/seasonal_qos_300s/repeat3/calibrated_hpa",
+    "pods_by_node": {
+      "calibrated-multinode-worker": 3,
+      "calibrated-multinode-worker2": 3
+    },
+    "distinct_nodes": 2
+  },
+  {
+    "run": "task4b_multinode_3node/seasonal_qos_300s/repeat3/holtwinters",
+    "pods_by_node": {
+      "calibrated-multinode-worker": 5,
+      "calibrated-multinode-worker2": 5
+    },
+    "distinct_nodes": 2
+  },
+  {
+    "run": "task4b_multinode_3node/seasonal_qos_300s/repeat3/hpa_tuned_min5",
+    "pods_by_node": {
+      "calibrated-multinode-worker2": 3,
+      "calibrated-multinode-worker": 2
+    },
+    "distinct_nodes": 2
+  },
+  {
+    "run": "task4b_multinode_3node/seasonal_qos_300s/repeat3/strawman_hpa",
+    "pods_by_node": {
+      "calibrated-multinode-worker2": 3,
+      "calibrated-multinode-worker": 4
+    },
+    "distinct_nodes": 2
+  }
+]
