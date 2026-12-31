@@ -1,0 +1,11 @@
+dataset,horizon,best_model,mae,rmse,wape_pct,es_mae
+D1 Burst,15 min,Persistence,1.038,3.487,3.98,1.475
+D1 Chaotic,15 min,Persistence,2.67,5.85,10.16,3.189
+D1 Growing,15 min,Persistence,0.366,0.615,0.41,0.459
+D1 On/off,15 min,GBDT,5.586,10.134,12.51,6.799
+D1 Seasonal,15 min,GBDT,0.533,0.698,1.49,0.657
+D1 Stepped,15 min,Persistence,0.61,2.472,1.26,0.894
+NASA req./5m,5 min,GBDT,36.321,47.818,18.51,38.431
+NASA req./5m,60 min,GBDT,50.834,66.608,25.85,51.14
+Alibaba CPU%,10 s,GBDT,1.725,2.13,14.49,1.825
+Alibaba CPU%,60 s,GBDT,1.727,2.133,14.52,1.785

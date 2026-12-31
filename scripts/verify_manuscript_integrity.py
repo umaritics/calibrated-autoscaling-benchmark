@@ -60,8 +60,9 @@ def main() -> int:
             if must_not_have in full_text:
                 failures.append(f"Corrupted Table X mean '{must_not_have}' found in main.pdf")
 
-        # Check for merged decimals like 0.001239.0 or 18.442.282
-        merged = re.findall(r"\b\d+\.\d+\.\d+\b", full_text)
+        # Check for merged decimals like 0.001239.0 or 18.442.282 (strip bibliography DOIs first)
+        text_no_dois = re.sub(r"doi:\s*\S+", "", full_text, flags=re.IGNORECASE)
+        merged = re.findall(r"\b\d+\.\d+\.\d+\b", text_no_dois)
         # Filter out version numbers like v1.32.2 or 0.13.2 or dates/DOIs
         bad_merged = [
             m for m in merged

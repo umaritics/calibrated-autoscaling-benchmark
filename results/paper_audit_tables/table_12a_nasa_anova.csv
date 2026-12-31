@@ -1,0 +1,10 @@
+response_metric,factor,df_num,df_resid,eta2,f_stat,p_value
+Ready Pod-s,"Policy (Soft, Tuned, HW)",2,17,0.9009,172.77,5.061e-12
+Ready Pod-s,Host (4-vCPU vs 8-vCPU),1,17,0.0069,2.64,1.227e-01
+Ready Pod-s,Host x Policy Interaction,2,17,0.0074,1.41,2.706e-01
+Request Error (%),"Policy (Soft, Tuned, HW)",2,17,0.5507,18.08,6.186e-05
+Request Error (%),Host (4-vCPU vs 8-vCPU),1,17,0.0011,0.07,7.915e-01
+Request Error (%),Host x Policy Interaction,2,17,0.0481,1.58,2.350e-01
+Unmasked Ready REI,"Policy (Soft, Tuned, HW)",2,17,0.8017,80.26,2.188e-09
+Unmasked Ready REI,Host (4-vCPU vs 8-vCPU),1,17,0.1682,33.68,2.116e-05
+Unmasked Ready REI,Host x Policy Interaction,2,17,0.1726,17.28,8.014e-05

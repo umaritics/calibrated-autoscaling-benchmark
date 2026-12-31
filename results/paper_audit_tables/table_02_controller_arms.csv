@@ -1,0 +1,17 @@
+arm,manifests,target_cpu,scaling_policy,predictor_settings
+Soft HPA [2],1,50%,60 s down / 0 s up (uncapped),None (reproduced baseline)
+HPA frontier (50-65%),3,50/60/65%,300 s (50%/60 s) / +4/60 s,None (target sweep)
+"Tuned HPA (70%, capped)",1,70%,300 s (50%/60 s) / +4/60 s,None (calibrated reactive)
+Uncapped 70% HPA,1,70%,300 s (50%/60 s) / 0 s up (uncapped),None (burst cap control)
+HPA frontier (75-80%),2,75/80%,300 s (50%/60 s) / +4/60 s,None (target sweep)
+Pre-warmed floor HPA (R_min 2..8),7,70%,"300 s / +4/60 s, R_min in {2,3,4,5,6,7,8}",None (floor sweep & held-out Floor-6)
+70% target-only HPA,1,70%,60 s down / 0 s up (uncapped),None (1-factor ablation)
+300 s down-only HPA,1,50%,300 s down / 0 s up (uncapped),None (1-factor ablation)
+Bound-up-only HPA,1,50%,60 s down / +4/60 s,None (1-factor ablation)
+Holt-Winters [2],1,50%,"Operator default (10 s sync, uncapped)","alpha=0.9, beta=0.2, gamma=0.3, m=6"
+HW at 70% / HW period 8,2,70% / 50%,"Operator default (10 s sync, uncapped)","Same weights, 70% (m=6) or 50% (m=8)"
+"HW retuned (70%, m=8)",1,70%,"Operator default (10 s sync, uncapped)","alpha=0.9, beta=0.2, gamma=0.3, m=8"
+"HW grid-tuned (70%, m=4)",1,70%,"Operator default (10 s sync, uncapped)","alpha=0.5, beta=0.2, gamma=0.1, m=4"
+HW / HW retuned (15 s sync),2,50% / 70%,"Operator default (15 s sync, uncapped)",Cadence-matched 15 s sync
+Linear PHPA (50% / 70%),2,50% / 70%,"Operator default (10 s sync, uncapped)","Linear regression, 20 s ahead, hist. 6"
+Static pools (3-8 pods),1,--,"Fixed 3, 4 (held-out), 5, 6, 8 pods",No autoscaler (held-out & oracle caps)

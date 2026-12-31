@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""Generate vector figures for the Overleaf article from committed result summaries."""
+"""Generate vector figures for the Overleaf article from committed R3/R4 result summaries."""
 
 from __future__ import annotations
 
 import csv
 from pathlib import Path
 
+import matplotlib
+matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
@@ -18,11 +20,13 @@ COL_W = 3.45
 
 plt.rcParams.update(
     {
+        "pdf.fonttype": 42,
+        "ps.fonttype": 42,
         "font.family": "serif",
         "font.size": 8,
         "axes.labelsize": 8,
         "axes.titlesize": 8.5,
-        "legend.fontsize": 6.5,
+        "legend.fontsize": 6.3,
         "xtick.labelsize": 7,
         "ytick.labelsize": 7,
         "figure.dpi": 300,
@@ -35,6 +39,7 @@ COLORS = {
     "soft": "#4C72B0",
     "tuned": "#55A868",
     "hw": "#C44E52",
+    "min5": "#2B8CBE",
 }
 
 
@@ -45,10 +50,10 @@ def _legend_below_axes(ax, ncol: int = 3, y: float = -0.16) -> None:
         bbox_to_anchor=(0.5, y),
         ncol=ncol,
         frameon=False,
-        fontsize=5.5,
-        handlelength=0.85,
+        fontsize=5.8,
+        handlelength=0.9,
         handletextpad=0.35,
-        columnspacing=0.6,
+        columnspacing=0.65,
         borderaxespad=0.0,
     )
 
@@ -64,7 +69,7 @@ _MODEL_SHORT = {
 
 def fig_historical_capacity() -> None:
     patterns = ["Seasonal", "Burst"]
-    arms = ["Soft HPA", "Holt--Winters", "Tuned HPA"]
+    arms = ["Soft HPA", "Holt\u2013Winters", "Tuned HPA"]
     means = np.array(
         [
             [943.01, 766.80, 583.25],
@@ -97,7 +102,7 @@ def fig_historical_capacity() -> None:
     ax.set_ylabel("Ready pod-seconds\n(mean ± SD, n=3)")
     ax.set_xticks(x)
     ax.set_xticklabels(patterns)
-    ax.set_title("Historical live runs (capacity only)")
+    ax.set_title("Historical Protocol A (120 s, capacity only)")
     _legend_below_axes(ax, y=-0.20)
     fig.subplots_adjust(bottom=0.19, top=0.88)
     fig.savefig(OUT / "fig_historical_pods.pdf", pad_inches=0.02)
@@ -105,64 +110,71 @@ def fig_historical_capacity() -> None:
 
 
 def fig_live_qos() -> None:
-    workloads = ["NASA", "On/off", "Stepped"]
-    errors = {
-        "Soft HPA": [44.76, 50.05, np.nan],
-        "Tuned HPA": [37.75, 48.55, 17.58],
-        "Holt--Winters": [18.04, 13.29, 1.01],
-    }
-    pods = {
-        "Soft HPA": [1192.5, 1612.5, np.nan],
-        "Tuned HPA": [915.0, 1332.5, 5872.5],
-        "Holt--Winters": [3479.17, 3542.5, 13025.0],
-    }
-    keys = ("soft", "tuned", "hw")
-    labels = ("Soft HPA", "Tuned HPA", "Holt--Winters")
+    """Overload-oriented unified 4-vCPU live replays (n=5 per cell)."""
+    summary_fp = REPO / "results" / "live_trace_phase" / "expansion_r4" / "analysis" / "r4_multipattern_n5_summary.csv"
+    rows = {(r["dataset"], r["arm"]): r for r in csv.DictReader(summary_fp.open(encoding="utf-8"))}
+
+    workloads = [("nasa", "NASA"), ("onoff_d1_s81", "On/off"), ("stepped_d1_s62", "Stepped")]
+    arm_specs = [
+        ("strawman_hpa", "Soft 50%", COLORS["soft"]),
+        ("calibrated_hpa", "Tuned 70%", COLORS["tuned"]),
+        ("holtwinters", "Holt\u2013Winters", COLORS["hw"]),
+        ("hpa_tuned_min5", "Min-5 HPA", "#8172B2"),
+    ]
     x = np.arange(len(workloads))
-    width = 0.22
+    width = 0.19
+    offsets = [-1.5 * width, -0.5 * width, 0.5 * width, 1.5 * width]
 
-    fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(COL_W, 3.55), sharex=True)
-    for label, ck in zip(labels, keys):
-        vals = np.array(errors[label], dtype=float)
-        for j, v in enumerate(vals):
-            if np.isnan(v):
+    fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(COL_W, 3.65), sharex=True)
+    for idx, (arm_key, label, col) in enumerate(arm_specs):
+        for j, (ds_key, _) in enumerate(workloads):
+            r = rows.get((ds_key, arm_key))
+            if r is None:
                 continue
+            err_m = float(r["error_pct_mean"])
+            err_s = float(r["error_pct_sd"])
+            pod_m = float(r["allocated_pod_s_mean"])
+            pod_s = float(r["allocated_pod_s_sd"])
             ax1.bar(
-                x[j] + (labels.index(label) - 1) * width,
-                v,
+                x[j] + offsets[idx],
+                err_m,
                 width,
+                yerr=err_s,
+                capsize=1.8,
+                error_kw={"lw": 0.55},
                 label=label,
-                color=COLORS[ck],
+                color=col,
                 edgecolor="black",
                 linewidth=0.35,
             )
-    ax1.set_ylabel("Request error rate (%)")
-    ax1.set_title("Overload-oriented live replays")
-    ax1.set_ylim(0, 52)
-    ax1.set_xticks(x)
-    ax1.set_xticklabels(workloads)
-
-    for label, ck in zip(labels, keys):
-        vals = np.array(pods[label], dtype=float)
-        for j, v in enumerate(vals):
-            if np.isnan(v):
-                continue
             ax2.bar(
-                x[j] + (labels.index(label) - 1) * width,
-                v,
+                x[j] + offsets[idx],
+                pod_m,
                 width,
+                yerr=pod_s,
+                capsize=1.8,
+                error_kw={"lw": 0.55},
                 label=label,
-                color=COLORS[ck],
+                color=col,
                 edgecolor="black",
                 linewidth=0.35,
             )
+
+    ax1.axhline(1.0, color="#DC2626", ls="--", lw=0.8, alpha=0.85)
+    ax1.text(0.50, 2.8, "1% SLO", color="#DC2626", fontsize=6.0, ha="center")
+    ax1.set_ylabel("Error rate (%)\n(mean ± SD, n=5)")
+    ax1.set_title("Overload-oriented replays (unified 4-vCPU, n=5)")
+    ax1.set_ylim(0, 72)
+    ax1.set_xticks(x)
+    ax1.set_xticklabels([w[1] for w in workloads])
+
     ax2.set_yscale("log")
-    ax2.set_ylabel("Pod-seconds (log scale)")
+    ax2.set_ylabel("Allocated pod-s\n(log scale, n=5)")
+    ax2.set_ylim(900, 22000)
     ax2.set_xticks(x)
-    ax2.set_xticklabels(workloads)
+    ax2.set_xticklabels([w[1] for w in workloads])
 
     handles, leg_labels = ax1.get_legend_handles_labels()
-    # Deduplicate legend entries (one per arm despite per-bar draws)
     seen: set[str] = set()
     h_unique, l_unique = [], []
     for h, lab in zip(handles, leg_labels):
@@ -175,16 +187,16 @@ def fig_live_qos() -> None:
         h_unique,
         l_unique,
         loc="upper center",
-        bbox_to_anchor=(0.5, -0.28),
-        ncol=3,
+        bbox_to_anchor=(0.5, -0.26),
+        ncol=4,
         frameon=False,
-        fontsize=5.5,
+        fontsize=5.6,
         handlelength=0.85,
-        handletextpad=0.35,
-        columnspacing=0.6,
+        handletextpad=0.3,
+        columnspacing=0.55,
         borderaxespad=0.0,
     )
-    fig.subplots_adjust(bottom=0.17, top=0.94, hspace=0.32)
+    fig.subplots_adjust(bottom=0.17, top=0.93, hspace=0.28)
     fig.savefig(OUT / "fig_live_qos.pdf", pad_inches=0.02)
     plt.close(fig)
 
@@ -216,7 +228,7 @@ def fig_offline_mae() -> None:
     ax.invert_yaxis()
     ax.set_xlabel("Mean MAE (15 min horizon)")
     ax.set_title("D1 offline: best model per pattern")
-    xmax = max(maes) * 1.28
+    xmax = max(maes) * 1.36
     ax.set_xlim(0, xmax)
     for yi, val, sm in zip(y, maes, short_models):
         ax.text(
@@ -233,37 +245,54 @@ def fig_offline_mae() -> None:
 
 
 def fig_nasa_rei() -> None:
-    """Capacity--QoS frontier: errors vs REI disagree under NASA overload."""
-    labels = ["Soft HPA", "Tuned HPA", "Holt--Winters"]
-    colors = [COLORS["soft"], COLORS["tuned"], COLORS["hw"]]
-    err = [44.8, 37.8, 18.0]
-    rei = [0.195, 0.286, 0.099]
-    cost = [0.085, 0.056, 0.163]
-    x = np.arange(len(labels))
-    width = 0.28
+    """NASA n=5 unified 4-vCPU trade-off: why unmasked REI misleads vs SLO-gated REI_1%."""
+    summary_fp = REPO / "results" / "live_trace_phase" / "expansion_r4" / "analysis" / "r4_multipattern_n5_summary.csv"
+    rows = {r["arm"]: r for r in csv.DictReader(summary_fp.open(encoding="utf-8")) if r["dataset"] == "nasa"}
 
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(COL_W * 1.55, 2.35))
-    ax1.bar(x - width / 2, err, width, color=colors, edgecolor="black", linewidth=0.35)
+    arms = ["strawman_hpa", "calibrated_hpa", "holtwinters", "hpa_tuned_min5"]
+    labels = ["Soft 50%", "Tuned 70%", "Holt\u2013Winters", "Min-5 HPA"]
+    colors = [COLORS["soft"], COLORS["tuned"], COLORS["hw"], "#8172B2"]
+
+    err = [float(rows[a]["error_pct_mean"]) for a in arms]
+    err_sd = [float(rows[a]["error_pct_sd"]) for a in arms]
+    raw_rei = [float(rows[a]["rei_alloc_mean"]) for a in arms]
+    gated_rei = [0.0 if err[i] > 1.0 else float(rows[arms[i]]["rei_1pct_alloc_mean"]) for i in range(len(arms))]
+    cost = [float(rows[a]["cost_per_succ_alloc_mean"]) for a in arms]
+
+    x = np.arange(len(labels))
+    w = 0.30
+
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(COL_W * 1.62, 2.45))
+    ax1.bar(x, err, width=0.45, yerr=err_sd, capsize=2, error_kw={"lw": 0.6},
+            color=colors, edgecolor="black", linewidth=0.35)
+    ax1.axhline(1.0, color="#DC2626", ls="--", lw=0.85)
+    ax1.text(3.40, 2.4, "1% SLO", color="#DC2626", fontsize=6.0, ha="right")
     ax1.set_ylabel("Request error rate (%)")
     ax1.set_xticks(x)
-    ax1.set_xticklabels(labels, rotation=15, ha="right")
-    ax1.set_title("Raw errors (lower better)")
-    ax1.set_ylim(0, 55)
+    ax1.set_xticklabels(labels, rotation=16, ha="right")
+    ax1.set_title("Errors (unified 4-vCPU, n=5)")
+    ax1.set_ylim(0, 68)
 
-    ax2.bar(x - width / 2, rei, width, color=colors, edgecolor="black", linewidth=0.35, label="REI")
+    ax2.bar(x - w / 2, raw_rei, w, facecolor="none", edgecolor="#64748B", hatch="///",
+            linewidth=0.5, label="Unmasked REI")
+    ax2.bar(x + w / 2, gated_rei, w, color=colors, edgecolor="black",
+            linewidth=0.35, label="SLO-gated REI (≤1%)")
+    for idx_i in range(3):
+        ax2.text(x[idx_i] + w / 2, 0.008, "infeas.", rotation=90, ha="center", va="bottom",
+                 fontsize=5.5, color="#B91C1C", fontweight="bold")
     ax2b = ax2.twinx()
-    ax2b.plot(x, cost, "o--", color="#333333", markersize=4, linewidth=0.9, label="cost/success")
-    ax2.set_ylabel("REI (higher better)")
-    ax2b.set_ylabel("Pod-s / success")
+    ax2b.plot(x, cost, "o--", color="#1E293B", markersize=3.8, linewidth=0.9, label="Alloc. pod-s/succ")
+    ax2.set_ylabel("Efficiency index (alloc.)")
+    ax2b.set_ylabel("Alloc. pod-s / success")
     ax2.set_xticks(x)
-    ax2.set_xticklabels(labels, rotation=15, ha="right")
-    ax2.set_title("Efficiency frontier")
-    ax2.set_ylim(0, 0.35)
-    ax2b.set_ylim(0, 0.22)
+    ax2.set_xticklabels(labels, rotation=16, ha="right")
+    ax2.set_title("SLO-gated vs unmasked REI")
+    ax2.set_ylim(0, 0.23)
+    ax2b.set_ylim(0, 0.21)
     h1, l1 = ax2.get_legend_handles_labels()
     h2, l2 = ax2b.get_legend_handles_labels()
-    ax2.legend(h1 + h2, l1 + l2, loc="upper right", fontsize=5.5, frameon=False)
-    fig.suptitle("NASA overload: errors vs efficiency disagree", fontsize=8.5, y=1.02)
+    ax2.legend(h1 + h2, l1 + l2, loc="upper left", fontsize=5.3, frameon=False)
+    fig.suptitle("NASA overload (n=5): SLO-gated efficiency eliminates overload bias", fontsize=8.3, y=0.98)
     fig.tight_layout()
     fig.savefig(OUT / "fig_nasa_rei.pdf", pad_inches=0.03)
     plt.close(fig)

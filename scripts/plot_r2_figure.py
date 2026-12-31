@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Generate publication-grade 2-panel R2 figure:
-  (a) Variable Cold-Start burst error distributions (Uniform [5,25]s vs LogNormal, n=5-10)
-  (b) Break-Even Burst Inter-Arrival Curve T*(lambda) with empirical 1x/2x/3x & 30m points.
+"""Generate publication-grade 2-panel R2/R4 figure:
+  (a) Variable Cold-Start burst error distributions (Uniform [5,25]s vs LogNormal [3,45]s, n=5-10)
+  (b) Out-of-sample 1x-calibrated Break-Even Burst Inter-Arrival Curve T*(lambda)
+      with sensitivity band Delta r_quiet in [1.65, 4.0] pod-s/s and reconciled 30m composite point.
 """
 from __future__ import annotations
 
@@ -12,45 +13,53 @@ import pathlib
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+from matplotlib.patches import Patch
 import numpy as np
 
 REPO = pathlib.Path(__file__).resolve().parents[1]
-AN = REPO / "results" / "live_trace_phase" / "expansion_r2" / "analysis"
+AN_R4 = REPO / "results" / "live_trace_phase" / "expansion_r4" / "analysis"
 OUT_DIR = REPO / "FA26_Grp36_23i0585_23i0782_calibrated_autoscaling_benchmark" / "figures"
 
 
 def main() -> None:
     plt.rcParams.update({
+        "pdf.fonttype": 42,
+        "ps.fonttype": 42,
         "font.family": "DejaVu Sans",
         "font.size": 8.0,
         "axes.titlesize": 8.8,
         "axes.labelsize": 8.0,
         "xtick.labelsize": 7.4,
         "ytick.labelsize": 7.4,
-        "legend.fontsize": 7.0,
+        "legend.fontsize": 6.6,
         "axes.spines.top": False,
         "axes.spines.right": False,
     })
 
-    # Load all variable coldstart runs from tail_slo_all_runs.csv
-    all_runs = list(csv.DictReader((AN / "tail_slo_all_runs.csv").open(encoding="utf-8")))
+    # Load all variable coldstart runs from unified r4_all_runs.csv
+    all_runs = list(csv.DictReader((AN_R4 / "r4_all_runs.csv").open(encoding="utf-8")))
     uni_data = {a: [] for a in ("calibrated_hpa", "holtwinters_tuned", "hpa_tuned_min5", "linear_70")}
     log_data = {a: [] for a in ("calibrated_hpa", "holtwinters_tuned", "hpa_tuned_min5", "linear_70")}
     for r in all_runs:
-        sub = (r.get("subcampaign") or r.get("path") or "").lower()
+        batch = (r.get("batch") or "").lower()
         arm = r.get("arm", "")
-        if arm not in uni_data:
+        if arm not in uni_data or not batch.startswith("batch3_var_coldstart"):
             continue
-        if "uniform" in sub:
+        if "uniform" in batch:
             uni_data[arm].append(float(r["error_pct"]))
-        elif "lognormal" in sub:
+        elif "lognormal" in batch:
             log_data[arm].append(float(r["error_pct"]))
 
-    # Load breakeven summary
-    bes = json.loads((AN / "r2_breakeven_summary.json").read_text(encoding="utf-8"))
-    drops_emp = float(bes["drops_per_60s_pulse_emp"])
+    # Load reconciled out-of-sample 1x breakeven summary
+    bes = json.loads((AN_R4 / "r4_breakeven_reconciled.json").read_text(encoding="utf-8"))
+    oos = bes["oos_1x_calibration"]
+    n_drop_oos = float(oos["n_drop_1x_oos"])           # 2133.0
+    dp_pulse = float(oos["delta_P_pulse_alloc"])       # 177.5
+    dr_emp = float(oos["delta_r_quiet_emp_1x_alloc"])  # 2.159
+    dr_low = float(oos["composite_30m_effective_delta_r_alloc"])  # 1.6467
+    dr_high = 4.0
 
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(7.15, 2.55), gridspec_kw={"wspace": 0.28})
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(7.15, 2.62), gridspec_kw={"wspace": 0.28})
 
     # Panel (a): Grouped box + strip plot of Variable Cold-Start Burst Errors
     arm_order = ["calibrated_hpa", "holtwinters_tuned", "hpa_tuned_min5", "linear_70"]
@@ -66,7 +75,7 @@ def main() -> None:
         for vals, dx, col in [(uni_data[arm], -offset, c_uni), (log_data[arm], +offset, c_log)]:
             if not vals:
                 continue
-            bp = ax1.boxplot(
+            ax1.boxplot(
                 [vals],
                 positions=[x_base[i] + dx],
                 widths=0.26,
@@ -89,8 +98,8 @@ def main() -> None:
                 linewidths=0.3,
             )
 
-    ax1.axhline(1.0, color="#DC2626", ls="--", lw=0.9, alpha=0.8)
-    ax1.text(3.35, 2.5, r"$\epsilon=1\%$", color="#DC2626", fontsize=6.8, ha="right", va="bottom")
+    ax1.axhline(1.0, color="#DC2626", ls="--", lw=0.9, alpha=0.85)
+    ax1.text(3.38, 2.4, "ε=1%", color="#DC2626", fontsize=6.9, fontweight="bold", ha="right", va="bottom")
     ax1.set_xticks(x_base)
     ax1.set_xticklabels(arm_labels)
     ax1.set_ylabel("Burst Error Rate (%)")
@@ -98,7 +107,6 @@ def main() -> None:
     ax1.set_title("(a) Variable Cold-Start Burst Errors", fontweight="bold", pad=5)
     ax1.grid(axis="y", color="#E2E8F0", lw=0.6)
 
-    from matplotlib.patches import Patch
     ax1.legend(
         handles=[
             Patch(facecolor=c_uni, edgecolor=c_uni, alpha=0.45, label="Uniform [5, 25] s"),
@@ -111,49 +119,65 @@ def main() -> None:
         framealpha=0.92,
     )
 
-    # Panel (b): Break-Even Burst Inter-Arrival Curve T*(lambda)
-    lams = np.linspace(0.1, 3.5, 200)
-    t_stab = (60.0 + (lams * drops_emp) / 2.0) / 60.0   # stabilized delta_r = 2.0 pod-s/s
-    t_ideal = (60.0 + (lams * drops_emp) / 4.0) / 60.0  # ideal valley delta_r = 4.0 pod-s/s
+    # Panel (b): Out-of-Sample 1x-Calibrated Break-Even Frontier T*(lambda)
+    lams = np.linspace(0.08, 4.45, 260)
+    net_num = np.maximum(0.0, lams * n_drop_oos - dp_pulse)
+    t_emp = (60.0 + net_num / dr_emp) / 60.0
+    t_low = (60.0 + net_num / dr_low) / 60.0    # upper T* bound (slower quiet savings)
+    t_high = (60.0 + net_num / dr_high) / 60.0  # lower T* bound (ideal 4 pod-s/s valley)
 
-    ax2.fill_between(lams, 0, t_stab, color="#DCFCE7", alpha=0.55, label="Min-5 floor favored (stab.)")
-    ax2.plot(lams, t_stab, color="#047857", lw=1.7, label=r"Stabilized ($\Delta r=2$ pod-s/s)")
-    ax2.plot(lams, t_ideal, color="#2563EB", lw=1.4, ls="--", label=r"Ideal valley ($\Delta r=4$ pod-s/s)")
+    ax2.fill_between(lams, t_high, t_low, color="#BFDBFE", alpha=0.40,
+                     label="Δr band [1.65, 4.0] pod-s/s")
+    ax2.fill_between(lams, 0, t_high, color="#DCFCE7", alpha=0.50)
+    ax2.plot(lams, t_emp, color="#047857", lw=1.75, label="OOS 1× (Δr = 2.16 pod-s/s)")
+    ax2.plot(lams, t_high, color="#2563EB", lw=1.25, ls="--", label="Ideal valley (Δr = 4.0 pod-s/s)")
 
-    # Plot empirical break-even points (lambda*, T_inter in min)
-    emp_pts = [
-        (0.249, 200.0 / 60.0, "3x (3.3m)", (0.48, 0.2)),
-        (0.367, 300.0 / 60.0, "2x (5m)", (0.68, 2.5)),
-        (0.647, 600.0 / 60.0, "1x (10m)", (0.38, 4.5)),
-        (3.073, 1800.0 / 60.0, "30m comp.", (-0.78, -6.2)),
+    # Cold-start 600 s empirical points (allocated pod-s lambda*, T_inter in min)
+    cold_pts = [
+        (0.234, 200.0 / 60.0, "3× (3.3m)", (0.45, -0.8)),
+        (0.343, 300.0 / 60.0, "2× (5.0m)", (0.60, 1.5)),
+        (0.630, 600.0 / 60.0, "1× (10.0m)", (0.08, 9.2)),
     ]
-    for lx, ty, lbl, (dx, dy) in emp_pts:
+    for lx, ty, lbl, (dx, dy) in cold_pts:
         ax2.scatter([lx], [ty], color="#BE123C", s=26, zorder=5, edgecolors="white", linewidths=0.5)
         ax2.annotate(
             lbl,
             xy=(lx, ty),
             xytext=(lx + dx, ty + dy),
-            fontsize=6.7,
+            fontsize=6.6,
             color="#881337",
             fontweight="bold",
             arrowprops={"arrowstyle": "-", "color": "#FDA4AF", "lw": 0.7},
         )
 
-    ax2.set_xlabel(r"SLA Penalty Ratio $\lambda$ (pod-s per drop)")
-    ax2.set_ylabel(r"Break-Even Inter-Arrival $T^*$ (min)")
-    ax2.set_xlim(0, 3.5)
-    ax2.set_ylim(0, 44)
+    # Pre-warmed n=5 30m composite point (2 pulses across 30 min -> 15 min/pulse, lambda*_alloc = 4.10)
+    comp_x, comp_y = 4.102, 900.0 / 60.0
+    ax2.scatter([comp_x], [comp_y], marker="D", color="#7C3AED", s=28, zorder=6,
+                edgecolors="white", linewidths=0.5)
+    ax2.annotate(
+        "30m comp. (n=5,\npre-warmed, 15m/pulse)",
+        xy=(comp_x, comp_y),
+        xytext=(2.18, 6.2),
+        fontsize=6.3,
+        color="#5B21B6",
+        fontweight="bold",
+        arrowprops={"arrowstyle": "->", "color": "#A78BFA", "lw": 0.8},
+    )
+
+    ax2.set_xlabel("SLA Penalty Ratio λ (pod-s per drop)")
+    ax2.set_ylabel("Break-Even Inter-Arrival T* (min)")
+    ax2.set_xlim(0, 4.45)
+    ax2.set_ylim(0, 52)
     ax2.set_title("(b) Floor Break-Even Design Frontier", fontweight="bold", pad=5)
     ax2.grid(True, color="#E2E8F0", lw=0.6)
     ax2.legend(loc="upper left", frameon=True, facecolor="white", edgecolor="#CBD5E1", framealpha=0.92)
 
     pdf_out = OUT_DIR / "fig_r2_coldstart_breakeven.pdf"
-    png_out = OUT_DIR / "fig_r2_coldstart_breakeven.png"
     fig.savefig(pdf_out, bbox_inches="tight")
-    fig.savefig(png_out, dpi=220, bbox_inches="tight")
-    print(f"Saved {pdf_out} and {png_out}")
-    print("Uniform counts:", {k: len(v) for k, v in uni_data.items()})
-    print("LogNormal counts:", {k: len(v) for k, v in log_data.items()})
+    plt.close(fig)
+    print(f"Saved {pdf_out}")
+    print("Uniform Tuned 70% mean:", np.mean(uni_data["calibrated_hpa"]))
+    print("LogNormal Tuned 70% mean:", np.mean(log_data["calibrated_hpa"]))
 
 
 if __name__ == "__main__":

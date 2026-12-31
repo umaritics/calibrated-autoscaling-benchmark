@@ -1,0 +1,10 @@
+study,workloads,hpa_tuning_ablation,req_qos,artifacts
+Duman & Eken [2],6 synth. + 2 traces,50% / 60 s only,Partial,Traces/code
+RLScale-Bench [45],6 workloads (RL),Calibrated rule HPA,Cost/viol.,Code
+Beshley et al. [46],Web stochastic,Reactive HPA,SLA viol.,Not released
+Augustyn et al. [18],Medical traffic,Target + window sweep,Latency,Configs
+AAPA [4],Azure Functions,Default HPA,SLO/REI,Simulator
+LARE-HPA [5],Microservices,Default HPA,Latency,Code
+PAHPA [26],Web microservices,Default HPA,p99 lat.,Not released
+ARAScaler [3],4 traffic states,Default HPA,SLA/cost,Not released
+Our Method,"6 synth. + 3 traces (CPU & I/O, 1/3-node)",50-80% + 1-fac. + held-out,Full + p99 + REI_1%,CSV/YAML

@@ -12,6 +12,7 @@ pagination will not shift when exported to PDF.
 from __future__ import annotations
 
 import math
+import tempfile
 from pathlib import Path
 
 import matplotlib
@@ -31,11 +32,13 @@ from pptx.oxml.ns import qn
 from pptx.util import Inches, Pt
 
 REPO = Path(__file__).resolve().parents[1]
-OUT_DIR = REPO / "FA26_Grp36_23i0585_23i0782_calibrated_autoscaling_benchmark" / "figures" / "alternates"
+FIG_DIR = REPO / "FA26_Grp36_23i0585_23i0782_calibrated_autoscaling_benchmark" / "figures"
+OUT_DIR = FIG_DIR / "alternates"
 OUT_DIR.mkdir(parents=True, exist_ok=True)
-OUT = OUT_DIR / "fig_framework_v4_studio.pptx"
+OUT = OUT_DIR / "fig_framework.pptx"
+OUT_MAIN = FIG_DIR / "fig_framework.pptx"
 
-ASSET_DIR = Path(r"C:\Users\HP\.gemini\antigravity\brain\bd7eaeea-5bad-434f-b463-f225ffbca432\scratch\v4_assets")
+ASSET_DIR = Path(tempfile.gettempdir()) / "calibrated_v4_assets"
 ASSET_DIR.mkdir(parents=True, exist_ok=True)
 
 # Exact 1.680 aspect ratio matching alt2 (11.6 / 6.9 = 1.681)
@@ -119,7 +122,6 @@ def build_icons() -> dict[str, str]:
         verts = [(50 + 46 * math.cos(a), 50 + 46 * math.sin(a)) for a in angles]
         poly = mpatches.Polygon(verts, closed=True, facecolor=bg_col, edgecolor="none", joinstyle="round")
         ax.add_patch(poly)
-        # Outer & inner wheel rings
         ax.add_patch(mpatches.Circle((50, 50), 23, fill=False, edgecolor=fg_col, lw=3.2))
         ax.add_patch(mpatches.Circle((50, 50), 7.5, fill=False, edgecolor=fg_col, lw=2.6))
         for a in angles:
@@ -160,7 +162,7 @@ def build_icons() -> dict[str, str]:
     ax.plot([63, 78, 78], [70, 70, 55], color=TEAL, lw=4.5, solid_capstyle="round", solid_joinstyle="round")
     paths["trend"] = _save_fig(fig, "icon_trend.png")
 
-    # 5. Lock icon (Static Oracle)
+    # 5. Lock icon (Static & Held-Out Sizing)
     fig, ax = _new_icon_fig(0.55, 600)
     ax.add_patch(mpatches.FancyBboxPatch((6, 6), 88, 88, boxstyle="round,pad=0,rounding_size=20",
                                          facecolor="#F1F5F9", edgecolor="none"))
@@ -251,15 +253,11 @@ def build_icons() -> dict[str, str]:
     fig, ax = _new_icon_fig(0.55, 600)
     body_col = "#1E3A5F"
     stroke_col = "#93C5FD"
-    # Cylinder body fill
     ax.add_patch(mpatches.Rectangle((20, 22), 60, 56, facecolor=body_col, edgecolor="none"))
     ax.add_patch(mpatches.Ellipse((50, 22), 60, 20, facecolor=body_col, edgecolor="none"))
-    # Top full ellipse
     ax.add_patch(mpatches.Ellipse((50, 78), 60, 20, facecolor="#2563EB", edgecolor=stroke_col, lw=3.4))
-    # Side vertical walls
     ax.plot([20, 20], [22, 78], color=stroke_col, lw=3.4, solid_capstyle="round")
     ax.plot([80, 80], [22, 78], color=stroke_col, lw=3.4, solid_capstyle="round")
-    # Middle & bottom curved seams
     for sy in [59, 40, 22]:
         ax.add_patch(mpatches.Arc((50, sy), 60, 20, angle=0, theta1=180, theta2=360, edgecolor=stroke_col, lw=3.4))
     paths["database"] = _save_fig(fig, "icon_database.png")
@@ -318,18 +316,18 @@ def build_mini_plots() -> dict[str, str]:
     ax.set_ylim(14, 108)
     plots["strip_predictive"] = _save_fig(fig, "strip_predictive.png")
 
-    # 3. Static Oracle: Pinned 6 Seasonal / 8 Burst Replica Blocks
+    # 3. Static & Held-Out Sizing: 4 Held-Out Pods + 6–8 Oracle Cap Blocks
     fig, ax = _strip_fig(2.14, 0.48)
-    for i in range(6):
+    for i in range(4):
         ax.add_patch(mpatches.FancyBboxPatch((0.35 + i * 1.15, 0.24), 0.95, 0.36,
                                              boxstyle="round,pad=0,rounding_size=0.08",
                                              facecolor=SLATE, edgecolor="none"))
-    for i in range(6, 8):
+    for i in range(4, 8):
         ax.add_patch(mpatches.FancyBboxPatch((0.35 + i * 1.15, 0.24), 0.95, 0.36,
                                              boxstyle="round,pad=0,rounding_size=0.08",
                                              facecolor="#DBEAFE", edgecolor=INDIGO, lw=1.0, ls="--"))
-    ax.text(3.6, 0.72, "6 Fixed (Seasonal)", fontsize=7.0, fontweight="bold", color=SLATE, ha="center")
-    ax.text(8.3, 0.72, "8 (Burst)", fontsize=7.0, fontweight="bold", color=INDIGO, ha="center")
+    ax.text(2.50, 0.72, "4 Held-Out", fontsize=7.0, fontweight="bold", color=SLATE, ha="center")
+    ax.text(7.20, 0.72, "6–8 Cap", fontsize=7.0, fontweight="bold", color=INDIGO, ha="center")
     ax.set_xlim(0, 9.8)
     ax.set_ylim(0.08, 0.95)
     plots["strip_oracle"] = _save_fig(fig, "strip_oracle.png")
@@ -366,7 +364,7 @@ def build_mini_plots() -> dict[str, str]:
     ax.fill_between(x[x >= 3.15], 0, pdf[x >= 3.15], color="#FECDD3", alpha=0.9)
     ax.plot(x, pdf, color=INDIGO, lw=1.7)
     ax.axvline(3.15, color=ROSE, ls="--", lw=1.25)
-    ax.text(1.30, max(pdf) * 0.66, "HTTP-200", fontsize=7.0, fontweight="bold", color=INDIGO)
+    ax.text(1.20, max(pdf) * 0.66, "HTTP-200", fontsize=7.0, fontweight="bold", color=INDIGO)
     ax.text(3.32, max(pdf) * 0.66, "SLO / p99 tail", fontsize=7.0, fontweight="bold", color=ROSE)
     ax.set_xlim(0, 6.0)
     ax.set_ylim(0, max(pdf) * 1.22)
@@ -376,14 +374,14 @@ def build_mini_plots() -> dict[str, str]:
     fig, ax = _strip_fig(2.38, 0.44)
     tx = np.linspace(1, 20, 200)
     c_floor = np.full_like(tx, 38.0)
-    c_react = 82.0 - 4.0 * tx  # Starts at 78 (tx=1), crosses 38 at tx=11.0
+    c_react = 82.0 - 4.0 * tx
     ax.fill_between(tx[tx <= 11.0], c_floor[tx <= 11.0], c_react[tx <= 11.0], color="#D1FAE5", alpha=0.80)
     ax.plot(tx, c_floor, color=SAGE, lw=1.8)
     ax.plot(tx, c_react, color=INDIGO, ls="--", lw=1.7)
     ax.scatter([11.0], [38.0], color=NAVY_DARK, s=26, zorder=5)
     ax.scatter([11.0], [38.0], color="#FFFFFF", s=7, zorder=6)
     ax.text(1.35, 83, "Floor wins (≤ T*)", fontsize=6.9, fontweight="bold", color=SAGE)
-    ax.text(11.6, 53, "T* = 7–13m", fontsize=7.0, fontweight="bold", color=NAVY_DARK)
+    ax.text(11.4, 53, "T* = 8–16m", fontsize=7.0, fontweight="bold", color=NAVY_DARK)
     ax.set_xlim(1, 20)
     ax.set_ylim(6, 108)
     plots["strip_breakeven"] = _save_fig(fig, "strip_breakeven.png")
@@ -520,14 +518,14 @@ PLOTS = build_mini_plots()
 # Canvas
 box(0, 0, W, H, fill="#FFFFFF", shape=MSO_SHAPE.RECTANGLE)
 
-# Top Editorial Header Ribbon (tight 0.06 in outer margin for flush IEEE textwidth alignment)
+# Top Editorial Header Ribbon
 box(0.06, 0.06, W - 0.12, 0.48, grad=(NAVY_DARK, NAVY_MID, 0), radius=0.07)
 pic(ICONS["k8s_header"], 0.18, 0.14, w=0.32, h=0.32)
 text((0.58, 0.06, 7.60, 0.48),
      [[("Calibrated Kubernetes Autoscaling Benchmark Architecture", {"bold": True, "color": "#FFFFFF", "size": 15.2})]],
      anchor=MSO_ANCHOR.MIDDLE, margins=(0, 0, 0, 0))
-pill(8.46, 0.15, 1.38, 0.30, "21 Policies", bg="#1E3A5F", border="#60A5FA", fg="#E0F2FE", size=10.6)
-pill(9.92, 0.15, 2.30, 0.30, "515 Unified 4-vCPU Runs", bg="#1E3A5F", border="#60A5FA", fg="#E0F2FE", size=10.6)
+pill(8.46, 0.15, 1.38, 0.30, "28 Policies", bg="#1E3A5F", border="#60A5FA", fg="#E0F2FE", size=10.6)
+pill(9.92, 0.15, 2.30, 0.30, "786 Unified 4-vCPU Runs", bg="#1E3A5F", border="#60A5FA", fg="#E0F2FE", size=10.6)
 
 PX = 0.06
 PW = 8.98
@@ -558,13 +556,13 @@ text((C1X + 0.41, CY1 + 0.07, 1.60, 0.28),
 pill(C1X + C1W - 0.96, CY1 + 0.09, 0.86, 0.24, "15 s loop", bg=INDIGO_SOFT, border=INDIGO_BD, fg=INDIGO, size=9.4)
 pic(PLOTS["strip_reactive"], C1X + 0.09, CY1 + 0.39, w=C1W - 0.18, h=0.46)
 text((C1X + 0.09, CY1 + 0.89, C1W - 0.18, 0.78),
-     [[("\u2022 Soft 50% [2] vs. ", {"color": SLATE, "size": 10.7}),
-       ("Tuned 70%", {"bold": True, "color": INDIGO, "size": 10.7})],
-      [("\u2022 50\u201380% frontier & 1-factor ablations", {"color": SLATE, "size": 10.6})],
-      [("\u2022 Pre-warmed floor: ", {"color": SLATE, "size": 10.7}),
-       ("R", {"bold": True, "color": SAGE, "size": 10.7}),
-       ("min", {"sub": True, "bold": True, "color": SAGE, "size": 9.2}),
-       (" \u2208 {5, 7} pods", {"bold": True, "color": SAGE, "size": 10.7})]],
+     [[("\u2022 Soft 50% [2] vs. ", {"color": SLATE, "size": 10.6}),
+       ("Tuned 70%", {"bold": True, "color": INDIGO, "size": 10.6})],
+      [("\u2022 Uncapped 70% & 50\u201380% frontier", {"color": SLATE, "size": 10.5})],
+      [("\u2022 Pre-warmed floor: ", {"color": SLATE, "size": 10.6}),
+       ("R", {"bold": True, "color": SAGE, "size": 10.6}),
+       ("min", {"sub": True, "bold": True, "color": SAGE, "size": 9.1}),
+       (" \u2208 {2..8}", {"bold": True, "color": SAGE, "size": 10.6})]],
      margins=(0, 0, 0, 0), spacing=1.08)
 
 # Card 1B: Predictive PHPA
@@ -578,29 +576,29 @@ pill(C2X + C2W - 1.00, CY1 + 0.09, 0.90, 0.24, "10 / 15 s", bg=TEAL_SOFT, border
 pic(PLOTS["strip_predictive"], C2X + 0.09, CY1 + 0.39, w=C2W - 0.18, h=0.46)
 text((C2X + 0.09, CY1 + 0.89, C2W - 0.18, 0.78),
      [[("\u2022 Holt\u2013Winters [2] (50%, m=6)", {"bold": True, "color": INK, "size": 10.6})],
-      [("\u2022 Retuned HW (70%, m=8) & 15 s sync", {"color": SLATE, "size": 10.6})],
+      [("\u2022 Retuned & Grid HW (70%) \u00b7 15 s", {"color": SLATE, "size": 10.5})],
       [("\u2022 ", {"color": SLATE, "size": 10.6}),
        ("Linear PHPA", {"bold": True, "color": TEAL, "size": 10.6}),
        (" (50% / 70%, 20 s ahead)", {"color": SLATE, "size": 10.5})]],
      margins=(0, 0, 0, 0), spacing=1.08)
 
-# Card 1C: Static Oracle
+# Card 1C: Static & Held-Out Sizing
 C3X, C3W = C2X + C2W + 0.12, 2.48
 box(C3X, CY1, C3W, CH1, fill="#FFFFFF", line="#D8E2F8", lw=1.05, radius=0.06)
 pic(ICONS["lock"], C3X + 0.10, CY1 + 0.08, w=0.26, h=0.26)
-text((C3X + 0.40, CY1 + 0.07, 1.34, 0.28),
-     [[("Static Oracle", {"bold": True, "color": NAVY_DARK, "size": 12.0})]],
+text((C3X + 0.40, CY1 + 0.07, 1.40, 0.28),
+     [[("Static & Held-Out", {"bold": True, "color": NAVY_DARK, "size": 11.6})]],
      anchor=MSO_ANCHOR.MIDDLE, margins=(0, 0, 0, 0))
-pill(C3X + C3W - 0.74, CY1 + 0.09, 0.64, 0.24, "Fixed", bg="#F1F5F9", border=BORDER, fg=SLATE, size=9.4)
+pill(C3X + C3W - 0.70, CY1 + 0.09, 0.60, 0.24, "Fixed", bg="#F1F5F9", border=BORDER, fg=SLATE, size=9.2)
 pic(PLOTS["strip_oracle"], C3X + 0.09, CY1 + 0.39, w=C3W - 0.18, h=0.46)
 text((C3X + 0.09, CY1 + 0.89, C3W - 0.18, 0.78),
-     [[("\u2022 6 pods (seasonal) \u00b7 8 (burst)", {"bold": True, "color": INK, "size": 10.6})],
-      [("\u2022 Retrospective HW-mean cap", {"color": SLATE, "size": 10.6})],
-      [("\u2022 Isolates pod startup lag", {"italic": True, "bold": True, "color": INDIGO, "size": 10.6})]],
+     [[("\u2022 Held-out Static-4 & Floor-6", {"bold": True, "color": INK, "size": 10.5})],
+      [("\u2022 3\u20138 fixed pods (0% leakage)", {"color": SLATE, "size": 10.5})],
+      [("\u2022 Isolates pod startup lag", {"italic": True, "bold": True, "color": INDIGO, "size": 10.5})]],
      margins=(0, 0, 0, 0), spacing=1.08)
 
 # =====================================================================
-# CLOSED-LOOP BUS (PLANE I <-> PLANE II) — Unbroken Arrows + Side Pills
+# CLOSED-LOOP BUS (PLANE I <-> PLANE II)
 # =====================================================================
 BUS1_Y = L1Y + L1H
 L2Y = BUS1_Y + 0.36
@@ -622,7 +620,7 @@ L2H = 2.26
 box(PX, L2Y, PW, L2H, fill=TEAL_PLANE, line=TEAL_BD, lw=1.15, radius=0.08)
 pic(ICONS["server"], PX + 0.11, L2Y + 0.06, w=0.22, h=0.22)
 text((PX + 0.39, L2Y + 0.04, PW - 0.50, 0.26),
-     [[("II. OPEN-LOOP WORKLOAD INJECTION & UNIFIED 4-vCPU KIND CLUSTER", {"bold": True, "color": NAVY, "size": 11.2})]],
+     [[("II. OPEN-LOOP WORKLOAD INJECTION & UNIFIED 4-vCPU KIND CLUSTERS (1- & 3-NODE)", {"bold": True, "color": NAVY, "size": 11.1})]],
      anchor=MSO_ANCHOR.MIDDLE, margins=(0, 0, 0, 0))
 
 CY2, CH2 = L2Y + 0.34, 1.82
@@ -636,8 +634,8 @@ text((W2X + 0.38, CY2 + 0.07, W2W - 0.44, 0.27),
      anchor=MSO_ANCHOR.MIDDLE, margins=(0, 0, 0, 0))
 pic(PLOTS["strip_workloads"], W2X + 0.09, CY2 + 0.38, w=W2W - 0.18, h=0.52)
 text((W2X + 0.09, CY2 + 0.94, W2W - 0.18, 0.50),
-     [[("6 D1 patterns + 3 real traces", {"bold": True, "color": INK, "size": 10.6})],
-      [("NASA \u00b7 Alibaba \u00b7 Azure LLM", {"bold": True, "color": INDIGO, "size": 10.4})]],
+     [[("6 D1 patterns + 3 real traces", {"bold": True, "color": INK, "size": 10.5})],
+      [("NASA \u00b7 Alibaba \u00b7 Azure (120s\u201330m)", {"bold": True, "color": INDIGO, "size": 10.0})]],
      margins=(0, 0, 0, 0), spacing=1.06)
 pill(W2X + 0.09, CY2 + 1.46, W2W - 0.18, 0.26, "Dispatch guard: p99 \u2264 100 ms",
      bg=ROSE_SOFT, border=ROSE_BD, fg=ROSE, size=9.6)
@@ -646,8 +644,8 @@ pill(W2X + 0.09, CY2 + 1.46, W2W - 0.18, 0.26, "Dispatch guard: p99 \u2264 100 m
 K2X, K2W = W2X + W2W + 0.18, 4.02
 box(K2X, CY2, K2W, CH2, fill="#FFFFFF", line=TEAL_BRIGHT, lw=1.2, radius=0.06)
 pic(ICONS["k8s_indigo"], K2X + 0.10, CY2 + 0.08, w=0.24, h=0.24)
-text((K2X + 0.39, CY2 + 0.07, 2.54, 0.26),
-     [[("kind v1.32.2: php-apache", {"bold": True, "color": NAVY_DARK, "size": 12.0})]],
+text((K2X + 0.39, CY2 + 0.07, 2.58, 0.26),
+     [[("kind v1.32.2: CPU & I/O", {"bold": True, "color": NAVY_DARK, "size": 11.8})]],
      anchor=MSO_ANCHOR.MIDDLE, margins=(0, 0, 0, 0))
 pill(K2X + K2W - 1.10, CY2 + 0.08, 1.00, 0.24, "1\u201320 Pods", bg=TEAL_SOFT, border=TEAL_BD, fg=TEAL, size=9.4)
 
@@ -668,7 +666,7 @@ for k, (plbl, util, bcol) in enumerate(ready_pods):
     text((px + 0.05, py + 0.03, 0.50, 0.16), [[(plbl, {"bold": True, "color": INK, "size": 9.1})]],
          anchor=MSO_ANCHOR.MIDDLE, margins=(0, 0, 0, 0))
     pic(ICONS["pod_cube"], px + 0.06, py + 0.23, w=0.20, h=0.20)
-    text((px + 0.27, py + 0.23, 0.37, 0.20), [[("php", {"bold": True, "color": TEAL, "size": 8.8})]],
+    text((px + 0.27, py + 0.23, 0.37, 0.20), [[("app", {"bold": True, "color": TEAL, "size": 8.8})]],
          anchor=MSO_ANCHOR.MIDDLE, margins=(0, 0, 0, 0))
     box(px + 0.06, py + 0.57, pw - 0.12, 0.09, fill=BORDER_LIGHT, radius=0.02)
     box(px + 0.06, py + 0.57, (pw - 0.12) * util, 0.09, fill=bcol, radius=0.02)
@@ -719,14 +717,14 @@ text((S2X + 0.14, CY2 + 0.70, S2W - 0.26, 0.28),
      [[("15 s CPU window (v0.7.1)", {"color": SLATE, "size": 9.5})]],
      anchor=MSO_ANCHOR.MIDDLE, margins=(0, 0, 0, 0))
 
-# Sub-widget 2: Linux Host Probe
+# Sub-widget 2: Linux Host & Topology Probe
 box(S2X + 0.08, CY2 + 1.08, S2W - 0.16, 0.64, fill=SURFACE, line=BORDER, lw=0.9, radius=0.05)
 pic(ICONS["chip"], S2X + 0.14, CY2 + 1.14, w=0.22, h=0.22)
 text((S2X + 0.39, CY2 + 1.12, S2W - 0.48, 0.24),
      [[("4-vCPU / 7.6 GiB", {"bold": True, "color": NAVY, "size": 10.4})]],
      anchor=MSO_ANCHOR.MIDDLE, margins=(0, 0, 0, 0))
 text((S2X + 0.14, CY2 + 1.40, S2W - 0.26, 0.28),
-     [[("5 s host load & RAM", {"color": SLATE, "size": 9.5})]],
+     [[("1- & 3-node \u00b7 5 s probe", {"color": SLATE, "size": 9.4})]],
      anchor=MSO_ANCHOR.MIDDLE, margins=(0, 0, 0, 0))
 
 # Horizontal arrows across Plane II
@@ -734,7 +732,7 @@ arrow(W2X + W2W + 0.01, CY2 + CH2 / 2, K2X - 0.01, CY2 + CH2 / 2, color=INDIGO, 
 arrow(K2X + K2W + 0.01, CY2 + CH2 / 2, S2X - 0.01, CY2 + CH2 / 2, color=TEAL, lw=1.7)
 
 # =====================================================================
-# TELEMETRY EXPORT BUS (PLANE II -> PLANE III) — Unbroken Arrows + Side Pills
+# TELEMETRY EXPORT BUS (PLANE II -> PLANE III)
 # =====================================================================
 BUS2_Y = L2Y + L2H
 L3Y = BUS2_Y + 0.36
@@ -746,8 +744,8 @@ pill(lx_out + 0.12, BUS2_Y + 0.055, 2.42, 0.25, "HTTP Logs (p95 / p99 / SLOs)",
 
 rx_out = 8.58
 arrow(rx_out, BUS2_Y + 0.02, rx_out, L3Y - 0.02, color=TEAL, lw=2.0)
-pill(rx_out - 2.58, BUS2_Y + 0.055, 2.46, 0.25, "Pod, CPU & Host Logs (5 s)",
-     bg=TEAL_SOFT, border=TEAL_BD, fg=TEAL, size=9.8)
+pill(rx_out - 2.66, BUS2_Y + 0.055, 2.54, 0.25, "Ready & Alloc. Pod Logs (5 s)",
+     bg=TEAL_SOFT, border=TEAL_BD, fg=TEAL, size=9.7)
 
 # =====================================================================
 # PLANE III: INTEGRITY GATE & EVALUATION (Soft Sage-Emerald Highlight)
@@ -761,7 +759,7 @@ text((PX + 0.39, L3Y + 0.03, PW - 0.50, 0.25),
 
 CY3, CH3 = L3Y + 0.31, 1.16
 
-# Card 3A: 15-Check Integrity Gate (Soft Highlight Rows)
+# Card 3A: 15-Check Integrity Gate
 E1X, E1W = PX + 0.11, 2.92
 box(E1X, CY3, E1W, CH3, fill="#FFFFFF", line="#CDE8D6", lw=1.05, radius=0.06)
 text((E1X + 0.10, CY3 + 0.05, E1W - 0.20, 0.23),
@@ -771,7 +769,7 @@ text((E1X + 0.10, CY3 + 0.05, E1W - 0.20, 0.23),
 gate_specs = [
     (ROSE_SOFT, ROSE_BD, ROSE, "7 Client Checks", "REJECT"),
     (AMBER_SOFT, AMBER_BD, AMBER, "8 Cluster Checks", "INCONCL."),
-    (SAGE_SOFT, SAGE_BD, SAGE, "515 / 515 Main Runs", "ACCEPT"),
+    (SAGE_SOFT, SAGE_BD, SAGE, "786 Unified Runs", "ACCEPT"),
 ]
 for idx, (r_bg, r_bd, r_col, left_txt, right_txt) in enumerate(gate_specs):
     ry = CY3 + 0.32 + idx * 0.265
@@ -784,7 +782,7 @@ for idx, (r_bg, r_bd, r_col, left_txt, right_txt) in enumerate(gate_specs):
          [[(f"\u2192 {right_txt}", {"bold": True, "color": r_col, "size": 9.8})]],
          align=PP_ALIGN.RIGHT, anchor=MSO_ANCHOR.MIDDLE, margins=(0, 0, 0, 0))
 
-# Card 3B: Tail QoS & Efficiency (Integrated Smooth Density Plot)
+# Card 3B: Tail QoS & Efficiency
 E2X, E2W = E1X + E1W + 0.16, 2.90
 box(E2X, CY3, E2W, CH3, fill="#FFFFFF", line="#CDE8D6", lw=1.05, radius=0.06)
 text((E2X + 0.10, CY3 + 0.04, E2W - 0.20, 0.22),
@@ -792,14 +790,14 @@ text((E2X + 0.10, CY3 + 0.04, E2W - 0.20, 0.22),
      anchor=MSO_ANCHOR.MIDDLE, margins=(0, 0, 0, 0))
 pic(PLOTS["strip_tail"], E2X + 0.09, CY3 + 0.27, w=E2W - 0.18, h=0.40)
 text((E2X + 0.09, CY3 + 0.69, E2W - 0.18, 0.44),
-     [[("\u2022 HTTP-200 p95 / p99 / p99.9 & 3 SLOs", {"color": INK, "size": 10.1})],
-      [("\u2022 ", {"color": SLATE, "size": 10.1}),
-       ("REI & SLO-feasible REI", {"bold": True, "color": TEAL, "size": 10.1}),
-       ("\u03b5", {"sub": True, "bold": True, "color": TEAL, "size": 8.6}),
-       (" \u00b7 2-way ANOVA", {"color": SLATE, "size": 10.1})]],
+     [[("\u2022 Ready & Alloc. pod-s \u00b7 HTTP-200 p99", {"color": INK, "size": 9.9})],
+      [("\u2022 ", {"color": SLATE, "size": 9.9}),
+       ("Cost/succ & REI", {"bold": True, "color": TEAL, "size": 9.9}),
+       ("1%", {"sub": True, "bold": True, "color": TEAL, "size": 8.3}),
+       (" \u00b7 ANOVA & BH", {"color": SLATE, "size": 9.9})]],
      margins=(0, 0, 0, 0), spacing=1.05)
 
-# Card 3C: Key Regime Tradeoffs (Integrated Break-Even Plot)
+# Card 3C: Key Regime Tradeoffs
 E3X, E3W = E2X + E2W + 0.16, 2.62
 box(E3X, CY3, E3W, CH3, fill="#FFFFFF", line="#CDE8D6", lw=1.05, radius=0.06)
 text((E3X + 0.10, CY3 + 0.04, E3W - 0.20, 0.22),
@@ -807,15 +805,15 @@ text((E3X + 0.10, CY3 + 0.04, E3W - 0.20, 0.22),
      anchor=MSO_ANCHOR.MIDDLE, margins=(0, 0, 0, 0))
 pic(PLOTS["strip_breakeven"], E3X + 0.09, CY3 + 0.27, w=E3W - 0.18, h=0.40)
 text((E3X + 0.09, CY3 + 0.69, E3W - 0.18, 0.44),
-     [[("Seasonal: ", {"bold": True, "color": INDIGO, "size": 10.0}), ("70\u201375% reactive band", {"color": INK, "size": 10.0})],
-      [("Burst: ", {"bold": True, "color": SAGE, "size": 10.0}), ("min-5 (0% err; T* 7\u201313m)", {"color": INK, "size": 10.0})]],
+     [[("Seasonal: ", {"bold": True, "color": INDIGO, "size": 9.8}), ("70\u201375% HPA (ties grid HW)", {"color": INK, "size": 9.8})],
+      [("Burst: ", {"bold": True, "color": SAGE, "size": 9.8}), ("floor / Static-4 (T* 8\u201316m)", {"color": INK, "size": 9.8})]],
      margins=(0, 0, 0, 0), spacing=1.05)
 
 arrow(E1X + E1W + 0.01, CY3 + CH3 / 2, E2X - 0.01, CY3 + CH3 / 2, color=SAGE, lw=1.6)
 arrow(E2X + E2W + 0.01, CY3 + CH3 / 2, E3X - 0.01, CY3 + CH3 / 2, color=SAGE, lw=1.6)
 
 # =====================================================================
-# RIGHT PANEL: EMPIRICAL EVIDENCE CORPUS (No redundant bottom summary box)
+# RIGHT PANEL: EMPIRICAL EVIDENCE CORPUS
 # =====================================================================
 RH = (L3Y + L3H) - L1Y
 box(RX, L1Y, RW, RH, fill="#FFFFFF", line=BORDER, lw=1.15, radius=0.08)
@@ -826,16 +824,16 @@ text((RX + 0.44, L1Y, RW - 0.52, 0.42),
      anchor=MSO_ANCHOR.MIDDLE, margins=(0, 0, 0, 0))
 
 corpus_rows = [
-    ("01", "Core & Ablations", "155 runs", INDIGO_SOFT, INDIGO_BD, INDIGO,
-     "Unified 4-vCPU VM", TEAL, "Phases A\u2013F, floor & oracle"),
-    ("02", "Extended Suite", "184 runs", INDIGO_SOFT, INDIGO_BD, INDIGO,
-     "Unified 4-vCPU VM", TEAL, "15 s sync, Linear, Azure, lag"),
-    ("03", "R2 Expansion", "176 runs", INDIGO_SOFT, INDIGO_BD, INDIGO,
-     "Unified 4-vCPU VM", TEAL, "50\u201380% frontier, ANOVA, U/LogN"),
-    ("04", "Cross-Host & Hist.", "22 + 18", "#F1F5F9", BORDER, SLATE,
-     "8-vCPU / WSL2 Host", MUTED, "Multi-pattern bridge + 120 s"),
-    ("05", "Offline Audits", "600 + 42", SAGE_SOFT, SAGE_BD, SAGE,
-     "Rolling Splits", SAGE, "D1 / NASA / Alibaba MAE & D2"),
+    ("01", "Core & Extended", "339 runs", INDIGO_SOFT, INDIGO_BD, INDIGO,
+     "Unified 4-vCPU VM", TEAL, "155 core/abl. + 184 sync/Lin./lag"),
+    ("02", "R2 Expansion", "176 runs", INDIGO_SOFT, INDIGO_BD, INDIGO,
+     "Unified 4-vCPU VM", TEAL, "50\u201380% frontier, U/LogN, 600 s"),
+    ("03", "R3 Calibration", "68 runs", INDIGO_SOFT, INDIGO_BD, INDIGO,
+     "Unified 4-vCPU VM", TEAL, "Uncapped 70%, floors, grid HW"),
+    ("04", "R4 Parity & Scope", "203 runs", INDIGO_SOFT, INDIGO_BD, INDIGO,
+     "1- & 3-Node 4-vCPU VM", TEAL, "120 s, held-out, n=5, I/O, 3-node"),
+    ("05", "Host & Offline", "40 + 642", SAGE_SOFT, SAGE_BD, SAGE,
+     "8-vCPU + Rolling Splits", SAGE, "22 8-vCPU + 18 120 s \u00b7 D1/D2 MAE"),
 ]
 
 cy = L1Y + 0.52
@@ -848,16 +846,17 @@ for idx, title, badge, p_bg, p_bd, p_fg, host_lbl, host_col, desc in corpus_rows
          [[(idx, {"bold": True, "color": "#FFFFFF", "size": 9.8})]],
          align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE, margins=(0, 0, 0, 0))
     text((RX + 0.52, cy + 0.11, 1.62, 0.28),
-         [[(title, {"bold": True, "color": INK, "size": 11.5})]],
+         [[(title, {"bold": True, "color": INK, "size": 11.4})]],
          anchor=MSO_ANCHOR.MIDDLE, margins=(0, 0, 0, 0))
     pill(RX + RW - 1.04, cy + 0.12, 0.86, 0.26, badge, bg=p_bg, border=p_bd, fg=p_fg, size=9.8)
     text((RX + 0.18, cy + 0.47, RW - 0.36, 0.58),
-         [[(host_lbl, {"bold": True, "color": host_col, "size": 10.3})],
-          [(desc, {"color": SLATE, "size": 10.4})]],
+         [[(host_lbl, {"bold": True, "color": host_col, "size": 10.2})],
+          [(desc, {"color": SLATE, "size": 10.2})]],
          margins=(0, 0, 0, 0), spacing=1.08)
     cy += ch + cg
 
 arrow(PX + PW + 0.01, L2Y + L2H / 2, RX - 0.01, L2Y + L2H / 2, color=NAVY, lw=1.8)
 
 prs.save(OUT)
-print("wrote", OUT)
+prs.save(OUT_MAIN)
+print("wrote", OUT, "and", OUT_MAIN)
