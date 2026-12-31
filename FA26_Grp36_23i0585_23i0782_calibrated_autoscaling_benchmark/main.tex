@@ -113,7 +113,7 @@ ARAScaler~\cite{arascaler2025} & 4 traffic states & Default HPA & SLA/cost & Not
 
 \begin{figure*}[!t]
 \centering
-\includegraphics[width=0.81\textwidth]{figures/fig_framework.pdf}
+\includegraphics[width=1.00\textwidth]{figures/fig_framework.pdf}
 \caption{Three-plane calibrated Kubernetes autoscaling benchmark architecture: (top) single-arm control plane spanning 28 reactive, predictive, and design-peak/oracle static policies; (middle) open-loop workload injection, unified 4-vCPU \texttt{kind} execution across single-node and three-node clusters and CPU- plus I/O-bound microservices, fixed and stochastic cold-start sweeps, and closed-loop scaling; (bottom) 15-check integrity gate, ready and allocated pod\mbox{-}second accounting, strictly SLO-gated $\mathrm{REI}_{1\%}$, and Type-III host ANOVA; (right) stratified evidence corpus totaling 786 accepted unified-VM QoS runs.}
 \label{fig:arch}
 \end{figure*}
