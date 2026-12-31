@@ -120,22 +120,32 @@ def main() -> None:
     )
 
     # Panel (b): Out-of-Sample 1x-Calibrated Break-Even Frontier T*(lambda)
-    lams = np.linspace(0.08, 4.45, 260)
+    lams = np.linspace(0.06, 4.45, 280)
     net_num = np.maximum(0.0, lams * n_drop_oos - dp_pulse)
     t_emp = (60.0 + net_num / dr_emp) / 60.0
-    t_low = (60.0 + net_num / dr_low) / 60.0    # upper T* bound (slower quiet savings)
-    t_high = (60.0 + net_num / dr_high) / 60.0  # lower T* bound (ideal 4 pod-s/s valley)
+    t_low = (60.0 + net_num / dr_low) / 60.0    # upper T* at dr = 1.65 pod-s/s
+    t_high = (60.0 + net_num / dr_high) / 60.0  # lower T* at dr = 4.0 pod-s/s
 
-    ax2.fill_between(lams, t_high, t_low, color="#BFDBFE", alpha=0.40,
-                     label="Δr band [1.65, 4.0] pod-s/s")
-    ax2.fill_between(lams, 0, t_high, color="#DCFCE7", alpha=0.50)
-    ax2.plot(lams, t_emp, color="#047857", lw=1.75, label="OOS 1× (Δr = 2.16 pod-s/s)")
-    ax2.plot(lams, t_high, color="#2563EB", lw=1.25, ls="--", label="Ideal valley (Δr = 4.0 pod-s/s)")
+    # Joint (Delta_r in [1.65, 4.0], Delta_P_pulse in [0, 240]) outer envelope
+    t_joint_hi = (60.0 + np.maximum(0.0, lams * n_drop_oos - 0.0) / dr_low) / 60.0
+    t_joint_lo = (60.0 + np.maximum(0.0, lams * n_drop_oos - 240.0) / dr_high) / 60.0
+
+    # Pre-warmed multi-regime curve (N_drop = 361.3/pulse, Delta_r_eff = 1.65 pod-s/s)
+    n_drop_comp = 361.3
+    t_prewarm = (60.0 + np.maximum(0.0, lams * n_drop_comp - dp_pulse) / dr_low) / 60.0
+
+    ax2.fill_between(lams, t_joint_lo, t_joint_hi, color="#DBEAFE", alpha=0.35)
+    ax2.fill_between(lams, t_high, t_low, color="#93C5FD", alpha=0.38,
+                     label="Joint Δr∈[1.65,4.0], ΔP∈[0,240]")
+    ax2.fill_between(lams, 0, t_high, color="#DCFCE7", alpha=0.45)
+    ax2.plot(lams, t_emp, color="#047857", lw=1.7, label="Cold OOS 1× (Δr=2.16)")
+    ax2.plot(lams, t_high, color="#2563EB", lw=1.15, ls="--", label="Cold ideal (Δr=4.0)")
+    ax2.plot(lams, t_prewarm, color="#7C3AED", lw=1.45, ls="-.", label="Pre-warmed (361 drops/pulse)")
 
     # Cold-start 600 s empirical points (allocated pod-s lambda*, T_inter in min)
     cold_pts = [
-        (0.234, 200.0 / 60.0, "3× (3.3m)", (0.45, -0.8)),
-        (0.343, 300.0 / 60.0, "2× (5.0m)", (0.60, 1.5)),
+        (0.234, 200.0 / 60.0, "3× (3.3m)", (0.52, 2.3)),
+        (0.343, 300.0 / 60.0, "2× (5.0m)", (0.52, 5.2)),
         (0.630, 600.0 / 60.0, "1× (10.0m)", (0.08, 9.2)),
     ]
     for lx, ty, lbl, (dx, dy) in cold_pts:
@@ -144,7 +154,7 @@ def main() -> None:
             lbl,
             xy=(lx, ty),
             xytext=(lx + dx, ty + dy),
-            fontsize=6.6,
+            fontsize=6.5,
             color="#881337",
             fontweight="bold",
             arrowprops={"arrowstyle": "-", "color": "#FDA4AF", "lw": 0.7},
@@ -152,13 +162,13 @@ def main() -> None:
 
     # Pre-warmed n=5 30m composite point (2 pulses across 30 min -> 15 min/pulse, lambda*_alloc = 4.10)
     comp_x, comp_y = 4.102, 900.0 / 60.0
-    ax2.scatter([comp_x], [comp_y], marker="D", color="#7C3AED", s=28, zorder=6,
+    ax2.scatter([comp_x], [comp_y], marker="D", color="#7C3AED", s=30, zorder=6,
                 edgecolors="white", linewidths=0.5)
     ax2.annotate(
-        "30m comp. (n=5,\npre-warmed, 15m/pulse)",
+        "30m comp. (n=5,\nλ*=4.10, T*=14.2m)",
         xy=(comp_x, comp_y),
-        xytext=(2.18, 6.2),
-        fontsize=6.3,
+        xytext=(2.32, 18.5),
+        fontsize=6.2,
         color="#5B21B6",
         fontweight="bold",
         arrowprops={"arrowstyle": "->", "color": "#A78BFA", "lw": 0.8},
@@ -170,7 +180,7 @@ def main() -> None:
     ax2.set_ylim(0, 52)
     ax2.set_title("(b) Floor Break-Even Design Frontier", fontweight="bold", pad=5)
     ax2.grid(True, color="#E2E8F0", lw=0.6)
-    ax2.legend(loc="upper left", frameon=True, facecolor="white", edgecolor="#CBD5E1", framealpha=0.92)
+    ax2.legend(loc="upper left", frameon=True, facecolor="white", edgecolor="#CBD5E1", framealpha=0.92, fontsize=6.1)
 
     pdf_out = OUT_DIR / "fig_r2_coldstart_breakeven.pdf"
     fig.savefig(pdf_out, bbox_inches="tight")

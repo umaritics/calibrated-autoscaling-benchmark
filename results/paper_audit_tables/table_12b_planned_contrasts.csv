@@ -1,11 +1,11 @@
 family,contrast,n_a,n_b,mean_a,mean_b,diff_a_minus_b,p_welch,p_holm_welch,p_perm,p_bh_perm
-seasonal_300s,Tuned 70% vs Soft 50% (Ready Pod-s),5,5,902.0,1239.0,-337.0,3.925e-06,3.863e-05,0.0076,0.0095
-seasonal_300s,Tuned 70% vs Soft 50% (Alloc Pod-s),5,5,929.0,1269.0,-340.0,3.863e-06,3.863e-05,0.0076,0.0095
-seasonal_300s,Tuned 70% vs HW Orig 50% (Alloc Pod-s),5,5,929.0,1715.5,-786.5,1.477e-03,7.387e-03,0.0076,0.0095
-seasonal_300s,Tuned 70% vs HW Retuned 70% (Alloc Pod-s),5,5,929.0,1462.5,-533.5,2.017e-03,8.070e-03,0.0076,0.0095
-seasonal_300s,Tuned 70% vs HW Grid-Tuned 70% (Alloc Pod-s),5,5,929.0,961.5,-32.5,3.454e-01,4.502e-01,0.3581,0.3581
-seasonal_120s,120s Seasonal: Tuned 70% vs Soft 50% (Alloc Pod-s),5,5,204.5,267.0,-62.5,1.245e-04,9.960e-04,0.0076,0.0095
-seasonal_120s,120s Seasonal: HW 50% vs Soft 50% (Alloc Pod-s),5,5,406.5,267.0,139.5,1.019e-03,6.116e-03,0.0076,0.0095
-burst_300s,Burst: Uncapped 70% vs Capped 70% (Error %),5,5,55.93,47.48,8.45,2.251e-01,4.502e-01,0.2158,0.2398
-multipattern,NASA 4-vCPU: Min-5 vs HW Orig (Error %),5,5,0.0,11.99,-11.99,8.656e-04,6.059e-03,0.0076,0.0095
-multipattern,Alibaba 4-vCPU: Soft 50% vs HW Orig (Alloc Pod-s),5,5,1486.0,3032.5,-1546.5,7.480e-03,2.244e-02,0.0076,0.0095
+seasonal_300s,Tuned 70% vs Soft 50% (Ready Pod-s),5,5,902.0,1239.0,-337.0,3.925e-06,3.863e-05,0.0079,0.0099
+seasonal_300s,Tuned 70% vs Soft 50% (Alloc Pod-s),5,5,929.0,1269.0,-340.0,3.863e-06,3.863e-05,0.0079,0.0099
+seasonal_300s,Tuned 70% vs HW Orig 50% (Alloc Pod-s),5,5,929.0,1715.5,-786.5,1.477e-03,7.387e-03,0.0079,0.0099
+seasonal_300s,Tuned 70% vs HW Retuned 70% (Alloc Pod-s),5,5,929.0,1462.5,-533.5,2.017e-03,8.070e-03,0.0079,0.0099
+seasonal_300s,Tuned 70% vs HW Grid-Tuned 70% (Alloc Pod-s),5,5,929.0,961.5,-32.5,3.454e-01,4.502e-01,0.3571,0.3571
+seasonal_120s,120s Seasonal: Tuned 70% vs Soft 50% (Alloc Pod-s),5,5,204.5,267.0,-62.5,1.245e-04,9.960e-04,0.0079,0.0099
+seasonal_120s,120s Seasonal: HW 50% vs Soft 50% (Alloc Pod-s),5,5,406.5,267.0,139.5,1.019e-03,6.116e-03,0.0079,0.0099
+burst_300s,Burst: Uncapped 70% vs Capped 70% (Error %),5,5,55.93,47.48,8.45,2.251e-01,4.502e-01,0.2143,0.2381
+multipattern,NASA 4-vCPU: Min-5 vs HW Orig (Error %),5,5,0.0,11.99,-11.99,8.656e-04,6.059e-03,0.0079,0.0099
+multipattern,Alibaba 4-vCPU: Soft 50% vs HW Orig (Alloc Pod-s),5,5,1486.0,3032.5,-1546.5,7.480e-03,2.244e-02,0.0079,0.0099

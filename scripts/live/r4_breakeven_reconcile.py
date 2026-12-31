@@ -55,18 +55,27 @@ def main() -> None:
 
     pulse_rd_cal, pulse_al_cal = [], []
     quiet_rd_cal, quiet_al_cal = [], []
-    for p_rel in bf1_cal["path"]:
-        rd_p, al_p = integrate_window(LIVE_BASE / p_rel / "metrics.jsonl", 120.0, 240.0, 300.0)
-        rd_tot, al_tot = integrate_window(LIVE_BASE / p_rel / "metrics.jsonl", 120.0, 0.0, 600.0)
-        pulse_rd_cal.append(rd_p)
-        pulse_al_cal.append(al_p)
-        quiet_rd_cal.append(rd_tot - rd_p)
-        quiet_al_cal.append(al_tot - al_p)
-
-    # Min-5 floor holds 5.0 pods -> 300.0 pod-s during 60s pulse, 2700.0 pod-s during 540s quiet
-    delta_p_pulse_rd = 300.0 - float(np.mean(pulse_rd_cal))
-    delta_p_pulse_al = 300.0 - float(np.mean(pulse_al_cal))
-    delta_r_quiet_emp_1x = (2700.0 - float(np.mean(quiet_al_cal))) / 540.0
+    all_raw_present = all((LIVE_BASE / p_rel / "metrics.jsonl").exists() for p_rel in bf1_cal["path"])
+    if all_raw_present:
+        for p_rel in bf1_cal["path"]:
+            rd_p, al_p = integrate_window(LIVE_BASE / p_rel / "metrics.jsonl", 120.0, 240.0, 300.0)
+            rd_tot, al_tot = integrate_window(LIVE_BASE / p_rel / "metrics.jsonl", 120.0, 0.0, 600.0)
+            pulse_rd_cal.append(rd_p)
+            pulse_al_cal.append(al_p)
+            quiet_rd_cal.append(rd_tot - rd_p)
+            quiet_al_cal.append(al_tot - al_p)
+        pulse_rd_mean = float(np.mean(pulse_rd_cal))
+        pulse_al_mean = float(np.mean(pulse_al_cal))
+        delta_p_pulse_rd = 300.0 - pulse_rd_mean
+        delta_p_pulse_al = 300.0 - pulse_al_mean
+        delta_r_quiet_emp_1x = (2700.0 - float(np.mean(quiet_al_cal))) / 540.0
+    else:
+        prev = json.loads(OUT_JSON.read_text(encoding="utf-8"))["oos_1x_calibration"]
+        pulse_rd_mean = float(prev["pulse_ready_cal_mean"])
+        pulse_al_mean = float(prev["pulse_alloc_cal_mean"])
+        delta_p_pulse_rd = float(prev["delta_P_pulse_ready"])
+        delta_p_pulse_al = float(prev["delta_P_pulse_alloc"])
+        delta_r_quiet_emp_1x = float(prev["delta_r_quiet_emp_1x_alloc"])
 
     # Out-of-sample N_drop from isolated 1x pulse only (not pooled across 1x/2x/3x!)
     n_drop_1x_oos = float(bf1_cal["n_drop"].mean())
@@ -112,22 +121,27 @@ def main() -> None:
     comp_m5 = r4_all[(r4_all["dataset"] == "composite_30m") & (r4_all["arm"] == "hpa_tuned_min5")]
     comp_delta_r = float(comp_m5["allocated_pod_s"].mean() - comp_cal["allocated_pod_s"].mean()) / 1800.0 if not comp_cal.empty else None
 
-    # Sensitivity curve over lambda in [0.25, 0.5, 1.0, 2.0, 3.07] using OOS N_drop = n_drop_1x_oos
-    # and measured delta_P_pulse_al, across delta_r_quiet in [1.7, 2.5, 4.0]
+    # Sensitivity curve over lambda in [0.25, 0.5, 1.0, 2.0, 3.0, 3.5] using OOS N_drop = n_drop_1x_oos
+    # across BOTH delta_r_quiet in [1.6467 (30m eff.), 2.159 (1x emp.), 4.0 (ideal)] AND delta_P_pulse in [0, 177.5, 240]
+    dr_low = comp_delta_r if comp_delta_r else 1.65
     curve = []
     for lam in (0.25, 0.5, 1.0, 2.0, 3.0, 3.5):
         curve.append({
             "lambda": lam,
-            "T_star_min_dr_1p7": round((60.0 + (lam * n_drop_1x_oos - delta_p_pulse_al) / 1.7) / 60.0, 2),
-            "T_star_min_dr_emp1x": round((60.0 + (lam * n_drop_1x_oos - delta_p_pulse_al) / delta_r_quiet_emp_1x) / 60.0, 2),
-            "T_star_min_dr_4p0": round((60.0 + (lam * n_drop_1x_oos - delta_p_pulse_al) / 4.0) / 60.0, 2),
+            "T_star_min_dr_1p65": round((60.0 + max(0.0, lam * n_drop_1x_oos - delta_p_pulse_al) / dr_low) / 60.0, 2),
+            "T_star_min_dr_emp1x": round((60.0 + max(0.0, lam * n_drop_1x_oos - delta_p_pulse_al) / delta_r_quiet_emp_1x) / 60.0, 2),
+            "T_star_min_dr_4p0": round((60.0 + max(0.0, lam * n_drop_1x_oos - delta_p_pulse_al) / 4.0) / 60.0, 2),
+            "T_star_min_dp0_dr_emp": round((60.0 + max(0.0, lam * n_drop_1x_oos - 0.0) / delta_r_quiet_emp_1x) / 60.0, 2),
+            "T_star_min_dp240_dr_emp": round((60.0 + max(0.0, lam * n_drop_1x_oos - 240.0) / delta_r_quiet_emp_1x) / 60.0, 2),
+            "T_star_min_joint_hi": round((60.0 + max(0.0, lam * n_drop_1x_oos - 0.0) / dr_low) / 60.0, 2),
+            "T_star_min_joint_lo": round((60.0 + max(0.0, lam * n_drop_1x_oos - 240.0) / 4.0) / 60.0, 2),
         })
 
     out = {
         "oos_1x_calibration": {
             "n_drop_1x_oos": round(n_drop_1x_oos, 2),
-            "pulse_ready_cal_mean": round(float(np.mean(pulse_rd_cal)), 2),
-            "pulse_alloc_cal_mean": round(float(np.mean(pulse_al_cal)), 2),
+            "pulse_ready_cal_mean": round(pulse_rd_mean, 2),
+            "pulse_alloc_cal_mean": round(pulse_al_mean, 2),
             "delta_P_pulse_ready": round(delta_p_pulse_rd, 2),
             "delta_P_pulse_alloc": round(delta_p_pulse_al, 2),
             "delta_r_quiet_emp_1x_alloc": round(delta_r_quiet_emp_1x, 4),

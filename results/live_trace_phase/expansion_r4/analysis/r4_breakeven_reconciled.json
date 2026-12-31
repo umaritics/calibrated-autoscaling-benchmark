@@ -81,39 +81,63 @@
   "sensitivity_curve": [
     {
       "lambda": 0.25,
-      "T_star_min_dr_1p7": 4.49,
+      "T_star_min_dr_1p65": 4.6,
       "T_star_min_dr_emp1x": 3.75,
-      "T_star_min_dr_4p0": 2.48
+      "T_star_min_dr_4p0": 2.48,
+      "T_star_min_dp0_dr_emp": 5.12,
+      "T_star_min_dp240_dr_emp": 3.26,
+      "T_star_min_joint_hi": 6.4,
+      "T_star_min_joint_lo": 2.22
     },
     {
       "lambda": 0.5,
-      "T_star_min_dr_1p7": 9.72,
+      "T_star_min_dr_1p65": 10.0,
       "T_star_min_dr_emp1x": 7.86,
-      "T_star_min_dr_4p0": 4.7
+      "T_star_min_dr_4p0": 4.7,
+      "T_star_min_dp0_dr_emp": 9.23,
+      "T_star_min_dp240_dr_emp": 7.38,
+      "T_star_min_joint_hi": 11.79,
+      "T_star_min_joint_lo": 4.44
     },
     {
       "lambda": 1.0,
-      "T_star_min_dr_1p7": 20.17,
+      "T_star_min_dr_1p65": 20.79,
       "T_star_min_dr_emp1x": 16.1,
-      "T_star_min_dr_4p0": 9.15
+      "T_star_min_dr_4p0": 9.15,
+      "T_star_min_dp0_dr_emp": 17.47,
+      "T_star_min_dp240_dr_emp": 15.61,
+      "T_star_min_joint_hi": 22.59,
+      "T_star_min_joint_lo": 8.89
     },
     {
       "lambda": 2.0,
-      "T_star_min_dr_1p7": 41.08,
+      "T_star_min_dr_1p65": 42.38,
       "T_star_min_dr_emp1x": 32.56,
-      "T_star_min_dr_4p0": 18.04
+      "T_star_min_dr_4p0": 18.04,
+      "T_star_min_dp0_dr_emp": 33.93,
+      "T_star_min_dp240_dr_emp": 32.08,
+      "T_star_min_joint_hi": 44.18,
+      "T_star_min_joint_lo": 17.77
     },
     {
       "lambda": 3.0,
-      "T_star_min_dr_1p7": 62.0,
+      "T_star_min_dr_1p65": 63.97,
       "T_star_min_dr_emp1x": 49.03,
-      "T_star_min_dr_4p0": 26.92
+      "T_star_min_dr_4p0": 26.92,
+      "T_star_min_dp0_dr_emp": 50.4,
+      "T_star_min_dp240_dr_emp": 48.55,
+      "T_star_min_joint_hi": 65.77,
+      "T_star_min_joint_lo": 26.66
     },
     {
       "lambda": 3.5,
-      "T_star_min_dr_1p7": 72.45,
+      "T_star_min_dr_1p65": 74.77,
       "T_star_min_dr_emp1x": 57.26,
-      "T_star_min_dr_4p0": 31.37
+      "T_star_min_dr_4p0": 31.37,
+      "T_star_min_dp0_dr_emp": 58.63,
+      "T_star_min_dp240_dr_emp": 56.78,
+      "T_star_min_joint_hi": 76.56,
+      "T_star_min_joint_lo": 31.11
     }
   ]
 }

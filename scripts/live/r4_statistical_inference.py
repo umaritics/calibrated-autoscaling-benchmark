@@ -40,9 +40,24 @@ def benjamini_hochberg(pvals: list[float]) -> list[float]:
 
 
 def perm_test_two_sided(a: np.ndarray, b: np.ndarray, n_perm: int = 10000, seed: int = 0) -> float:
+    import itertools
+    import math
     obs = abs(float(a.mean() - b.mean()))
     pooled = np.concatenate([a, b])
+    n_tot = len(pooled)
     na = len(a)
+    n_combs = math.comb(n_tot, na)
+    if n_combs <= 50000:
+        tot_sum = float(pooled.sum())
+        nb = n_tot - na
+        ge = 0
+        for idx in itertools.combinations(range(n_tot), na):
+            sa = float(pooled[list(idx)].sum())
+            sb = tot_sum - sa
+            diff = abs(sa / na - sb / nb)
+            if diff >= obs - 1e-12:
+                ge += 1
+        return float(ge / n_combs)
     rng = np.random.default_rng(seed)
     ge = 0
     for _ in range(n_perm):

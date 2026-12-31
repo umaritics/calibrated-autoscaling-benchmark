@@ -155,6 +155,7 @@ def main() -> None:
                 "ready_pod_s_ci": f"[{r['ready_pod_s_ci_lo']:.1f}, {r['ready_pod_s_ci_hi']:.1f}]",
                 "alloc_pod_s_mean": round(float(r["allocated_pod_s_mean"]), 1),
                 "alloc_pod_s_ci": f"[{r['allocated_pod_s_ci_lo']:.1f}, {r['allocated_pod_s_ci_hi']:.1f}]",
+                "alloc_cost_per_succ": round(float(r["cost_per_succ_alloc_mean"]), 4),
                 "rei_1pct_alloc": f"{r['rei_1pct_alloc_mean']:.3f}",
             })
     sub_a = p120_sub[p120_sub["dataset"] == "seasonal_qos_300s"]
@@ -163,6 +164,7 @@ def main() -> None:
         if m.empty:
             continue
         r = m.iloc[0]
+        al_120 = float(r["alloc_120_mean"])
         t4_rows.append({
             "window_config": "Phase A [0, 120 s]",
             "arm_label": arm_map_120[arm_k],
@@ -171,9 +173,10 @@ def main() -> None:
             "http200_p99_s": "--",
             "ready_pod_s_mean": round(float(r["ready_120_mean"]), 1),
             "ready_pod_s_ci": f"[{r['ready_120_ci_lo']:.1f}, {r['ready_120_ci_hi']:.1f}]",
-            "alloc_pod_s_mean": round(float(r["alloc_120_mean"]), 1),
+            "alloc_pod_s_mean": round(al_120, 1),
             "alloc_pod_s_ci": f"[{r['alloc_120_ci_lo']:.1f}, {r['alloc_120_ci_hi']:.1f}]",
-            "rei_1pct_alloc": "--",
+            "alloc_cost_per_succ": round(al_120 / 3569.0, 4),
+            "rei_1pct_alloc": f"{120.0 / al_120:.3f}",
         })
     _write_csv("table_04_120s_parity_controls.csv", t4_rows)
 
@@ -199,6 +202,7 @@ def main() -> None:
             "ready_pod_s_ci": f"[{r['ready_pod_s_ci_lo']:.1f}, {r['ready_pod_s_ci_hi']:.1f}]",
             "alloc_pod_s_mean": round(float(r["allocated_pod_s_mean"]), 1),
             "alloc_pod_s_ci": f"[{r['allocated_pod_s_ci_lo']:.1f}, {r['allocated_pod_s_ci_hi']:.1f}]",
+            "alloc_cost_per_succ": round(float(r["cost_per_succ_alloc_mean"]), 4),
             "hot_frac": round(float(r["hot_frac_mean"]), 3),
             "rei_1pct_ready": round(float(r["rei_1pct_ready_mean"]), 3),
             "rei_1pct_alloc": round(float(r["rei_1pct_alloc_mean"]), 3),
@@ -207,23 +211,23 @@ def main() -> None:
 
     # Table 6: Held-out D1 sizing, static/floor sweeps, and 140-RPS high-peak burst
     t6_specs = [
-        ("Seasonal (80 RPS)", "Static-6 (oracle cap)", "revision_campaign", "C_static_equal", "seasonal_qos_300s", "static_equal"),
-        ("Burst (80 RPS)", "Static-3 (min feasible)", "expansion_r3", "task2a_floor_highpeak/static_3", "burst_qos_300s", "static_equal"),
-        ("Burst (80 RPS)", "Static-4 (held-out limit)", "expansion_r3", "task2a_floor_highpeak/static_4", "burst_qos_300s", "static_equal"),
-        ("Burst (80 RPS)", "Static-8 (oracle cap)", "revision_campaign", "C_static_equal", "burst_qos_300s", "static_equal"),
-        ("Burst (80 RPS)", "Min-2 HPA", "expansion_r3", "task2a_floor_highpeak", "burst_qos_300s", "hpa_tuned_min2"),
-        ("Burst (80 RPS)", "Min-3 HPA", "expansion_r3", "task2a_floor_highpeak", "burst_qos_300s", "hpa_tuned_min3"),
+        ("Seasonal (80 RPS)", "Static-6 (retrospective HW-mean cap)", "revision_campaign", "C_static_equal", "seasonal_qos_300s", "static_equal"),
+        ("Burst (80 RPS)", "Static-3 (post-hoc sweep min.)", "expansion_r3", "task2a_floor_highpeak/static_3", "burst_qos_300s", "static_equal"),
+        ("Burst (80 RPS)", "Static-4 (held-out D1 limit, ceil(80/22.0))", "expansion_r3", "task2a_floor_highpeak/static_4", "burst_qos_300s", "static_equal"),
+        ("Burst (80 RPS)", "Static-8 (retrospective HW-mean cap)", "revision_campaign", "C_static_equal", "burst_qos_300s", "static_equal"),
+        ("Burst (80 RPS)", "Min-2 HPA (dynamic scale-out 2->6)", "expansion_r3", "task2a_floor_highpeak", "burst_qos_300s", "hpa_tuned_min2"),
+        ("Burst (80 RPS)", "Min-3 HPA (post-hoc sweep min.)", "expansion_r3", "task2a_floor_highpeak", "burst_qos_300s", "hpa_tuned_min3"),
         ("Burst (80 RPS)", "Min-4 HPA", "expansion_r3", "task2a_floor_highpeak", "burst_qos_300s", "hpa_tuned_min4"),
         ("Burst (80 RPS)", "Min-5 HPA", "expansion_r3", "task2a_floor_highpeak", "burst_qos_300s", "hpa_tuned_min5"),
-        ("Burst (80 RPS)", "Floor-6 HPA (held-out 70%)", "expansion_r3", "task2a_floor_highpeak", "burst_qos_300s", "hpa_tuned_min6"),
-        ("Azure Burst (OOS)", "Uncapped 70% HPA", "expansion_r4", "task1b_heldout_sizing_validation", "azure_llm_burst_300s", "hpa_target70_uncapped_down300"),
-        ("Azure Burst (OOS)", "Static-4 (held-out limit)", "expansion_r4", "task1b_heldout_sizing_validation", "azure_llm_burst_300s", "static_equal"),
-        ("Azure Burst (OOS)", "Floor-6 HPA (held-out 70%)", "expansion_r4", "task1b_heldout_sizing_validation", "azure_llm_burst_300s", "hpa_tuned_min6"),
-        ("High-Peak (140 RPS)", "Min-5 HPA (dynamic above floor)", "expansion_r3", "task2a_floor_highpeak", "burst_highpeak_300s", "hpa_tuned_min5"),
-        ("High-Peak (140 RPS)", "Floor-6 HPA (dynamic above floor)", "expansion_r4", "task1b_heldout_sizing_validation", "burst_highpeak_300s", "hpa_tuned_min6"),
-        ("High-Peak (140 RPS)", "HW grid-tuned (70%, m=4)", "expansion_r3", "task2a_floor_highpeak", "burst_highpeak_300s", "holtwinters_gridtuned"),
-        ("High-Peak (140 RPS)", "HW retuned (70%, m=8)", "expansion_r3", "task2a_floor_highpeak", "burst_highpeak_300s", "holtwinters_tuned"),
-        ("High-Peak (140 RPS)", "Tuned HPA (70%, capped)", "expansion_r3", "task2a_floor_highpeak", "burst_highpeak_300s", "calibrated_hpa"),
+        ("Burst (80 RPS)", "Floor-6 HPA (held-out D1 70%, ceil(80/15.24))", "expansion_r3", "task2a_floor_highpeak", "burst_qos_300s", "hpa_tuned_min6"),
+        ("Azure Burst (85 RPS, OOS)", "Uncapped 70% HPA (300 s down)", "expansion_r4", "task1b_heldout_sizing_validation", "azure_llm_burst_300s", "hpa_target70_uncapped_down300"),
+        ("Azure Burst (85 RPS, OOS)", "Static-4 (held-out D1 limit)", "expansion_r4", "task1b_heldout_sizing_validation", "azure_llm_burst_300s", "static_equal"),
+        ("Azure Burst (85 RPS, OOS)", "Floor-6 HPA (held-out D1 70%)", "expansion_r4", "task1b_heldout_sizing_validation", "azure_llm_burst_300s", "hpa_tuned_min6"),
+        ("High-Peak (140 RPS, off-design)", "Min-5 HPA (scales above floor)", "expansion_r3", "task2a_floor_highpeak", "burst_highpeak_300s", "hpa_tuned_min5"),
+        ("High-Peak (140 RPS, off-design)", "Floor-6 HPA (80-RPS floor, scales above)", "expansion_r4", "task1b_heldout_sizing_validation", "burst_highpeak_300s", "hpa_tuned_min6"),
+        ("High-Peak (140 RPS, off-design)", "HW grid-tuned (70%, m=4)", "expansion_r3", "task2a_floor_highpeak", "burst_highpeak_300s", "holtwinters_gridtuned"),
+        ("High-Peak (140 RPS, off-design)", "HW retuned (70%, m=8)", "expansion_r3", "task2a_floor_highpeak", "burst_highpeak_300s", "holtwinters_tuned"),
+        ("High-Peak (140 RPS, off-design)", "Tuned HPA (70%, capped, exploratory)", "expansion_r3", "task2a_floor_highpeak", "burst_highpeak_300s", "calibrated_hpa"),
     ]
     t6_rows = []
     for ds_lbl, arm_lbl, camp, bat, ds, arm in t6_specs:
@@ -303,7 +307,6 @@ def main() -> None:
     ])
 
     # Table 9: Six-level 50-80% HPA Target Frontier (pooled across identical-policy batches)
-    rng = np.random.default_rng(0)
     def pool_frontier(ds: str, arm_k: str, valid_batches: tuple[str, ...]) -> dict:
         sub = all_runs[
             (all_runs["dataset"] == ds)
@@ -312,6 +315,7 @@ def main() -> None:
         ]
         n_v = len(sub)
         def bci(vals: np.ndarray) -> tuple[float, float]:
+            rng = np.random.default_rng(0)
             idx = rng.integers(0, len(vals), size=(5000, len(vals)))
             means = vals[idx].mean(axis=1)
             return float(np.percentile(means, 2.5)), float(np.percentile(means, 97.5))
@@ -330,6 +334,7 @@ def main() -> None:
             "ready_ci": f"[{r_lo:.1f}, {r_hi:.1f}]",
             "alloc_pod_s": round(float(a_vals.mean()), 1),
             "alloc_ci": f"[{a_lo:.1f}, {a_hi:.1f}]",
+            "alloc_cost_per_succ": round(float(sub["cost_per_succ_alloc"].mean()), 4),
             "hot_frac": round(float(sub["hot_frac"].mean()), 3),
             "rei_1pct_ready": r1_r,
             "rei_1pct_alloc": r1_a,
@@ -376,12 +381,15 @@ def main() -> None:
         ("Azure Burst", "Linear 70%", get_ci_row("expansion_v2", "batch4_azure_2024", "azure_llm_burst_300s", "linear_70")),
         ("Seasonal 25 s lag", "Tuned HPA (70%)", get_ci_row("expansion_v2", "batch6_coldstart/delay_25s", "seasonal_qos_300s", "calibrated_hpa")),
         ("Seasonal 25 s lag", "HW retuned (70%)", get_ci_row("expansion_v2", "batch6_coldstart/delay_25s", "seasonal_qos_300s", "holtwinters_tuned")),
+        ("Seasonal 25 s lag", "Linear 70%", get_ci_row("expansion_v2", "batch6_coldstart/delay_25s", "seasonal_qos_300s", "linear_70")),
         ("Burst 15 s lag", "Tuned HPA (70%)", get_ci_row("expansion_v2", "batch6_coldstart/delay_15s", "burst_qos_300s", "calibrated_hpa")),
         ("Burst 15 s lag", "HW retuned (70%)", get_ci_row("expansion_v2", "batch6_coldstart/delay_15s", "burst_qos_300s", "holtwinters_tuned")),
         ("Burst 15 s lag", "Min-5 HPA", get_ci_row("expansion_v2", "batch6_coldstart/delay_15s", "burst_qos_300s", "hpa_tuned_min5")),
+        ("Burst 15 s lag", "Linear 70%", get_ci_row("expansion_v2", "batch6_coldstart/delay_15s", "burst_qos_300s", "linear_70")),
         ("Burst 25 s lag", "Tuned HPA (70%)", get_ci_row("expansion_v2", "batch6_coldstart/delay_25s", "burst_qos_300s", "calibrated_hpa")),
         ("Burst 25 s lag", "HW retuned (70%)", get_ci_row("expansion_v2", "batch6_coldstart/delay_25s", "burst_qos_300s", "holtwinters_tuned")),
         ("Burst 25 s lag", "Min-5 HPA", get_ci_row("expansion_v2", "batch6_coldstart/delay_25s", "burst_qos_300s", "hpa_tuned_min5")),
+        ("Burst 25 s lag", "Linear 70%", get_ci_row("expansion_v2", "batch6_coldstart/delay_25s", "burst_qos_300s", "linear_70")),
     ]
     for wl, al, r in single_t10:
         _, r1_a = _fmt_rei1(r["error_pct_mean"], r["rei_1pct_ready_mean"], r["rei_1pct_alloc_mean"])
@@ -395,6 +403,7 @@ def main() -> None:
             "ready_pod_s": round(float(r["ready_pod_s_mean"]), 1),
             "alloc_pod_s": round(float(r["allocated_pod_s_mean"]), 1),
             "unready_overhead_pod_s": round(float(r["allocated_pod_s_mean"] - r["ready_pod_s_mean"]), 1),
+            "alloc_cost_per_succ": round(float(r["cost_per_succ_alloc_mean"]), 4),
             "rei_1pct_alloc": r1_a,
         })
     for df_sub, prefix in [(iob, "I/O-Bound"), (mnode, "3-Node kind")]:
@@ -417,6 +426,7 @@ def main() -> None:
                     "ready_pod_s": round(float(r["ready_pod_s_mean"]), 1),
                     "alloc_pod_s": round(float(r["allocated_pod_s_mean"]), 1),
                     "unready_overhead_pod_s": round(float(r["allocated_pod_s_mean"] - r["ready_pod_s_mean"]), 1),
+                    "alloc_cost_per_succ": round(float(r["cost_per_succ_alloc_mean"]), 4),
                     "rei_1pct_alloc": r1_a,
                 })
     _write_csv("table_10_extended_iobound_multinode.csv", t10_rows)
@@ -442,6 +452,7 @@ def main() -> None:
                 "sched_slo500ms_pct": round(float(r["sched_slo500ms_viol_pct_mean"]), 2),
                 "ready_pod_s": round(float(r["ready_pod_s_mean"]), 1),
                 "alloc_pod_s": round(float(r["allocated_pod_s_mean"]), 1),
+                "alloc_cost_per_succ": round(float(r["cost_per_succ_alloc_mean"]), 4),
                 "rei_1pct_alloc": r1_a,
                 "breakeven_lambda_ready_alloc": "--",
             })
@@ -471,21 +482,39 @@ def main() -> None:
                 "sched_slo500ms_pct": round(float(r["sched_slo500ms_viol_pct_mean"]), 2),
                 "ready_pod_s": round(float(r["ready_pod_s_mean"]), 1),
                 "alloc_pod_s": round(float(r["allocated_pod_s_mean"]), 1),
+                "alloc_cost_per_succ": round(float(r["cost_per_succ_alloc_mean"]), 4),
                 "rei_1pct_alloc": r1_a,
                 "breakeven_lambda_ready_alloc": lam_str,
             })
     ep_c = emp_map["composite_30m"]
+    comp_cal_r = mp_n5[(mp_n5["dataset"] == "composite_30m") & (mp_n5["arm"] == "calibrated_hpa")].iloc[0]
+    comp_m5_r = mp_n5[(mp_n5["dataset"] == "composite_30m") & (mp_n5["arm"] == "hpa_tuned_min5")].iloc[0]
     t11_rows.append({
-        "regime": "Composite 30m (2 pulses, n=5)",
-        "arm_label": "Tuned 70% vs Min-5 Floor",
+        "regime": "Composite 1,800 s (2 pulses, n=5)",
+        "arm_label": "Tuned HPA (70%)",
         "n": 5,
-        "err_mean_sd": "1.34 vs 0.00",
+        "err_mean_sd": "1.34",
         "err_med_iqr_range": f"{ep_c['cal_drops_mean']:.1f} drops ({ep_c['cal_drops_per_pulse']:.1f}/pulse)",
-        "http200_p99_s": 2.085,
-        "sched_slo500ms_pct": 3.16,
-        "ready_pod_s": 6178.0,
-        "alloc_pod_s": 6234.0,
-        "rei_1pct_alloc": "infeas. vs 0.196",
+        "http200_p99_s": round(float(comp_cal_r["http200_p99_s_mean"]), 3),
+        "sched_slo500ms_pct": round(float(comp_cal_r["sched_slo500ms_viol_pct_mean"]), 2),
+        "ready_pod_s": round(float(comp_cal_r["ready_pod_s_mean"]), 1),
+        "alloc_pod_s": round(float(comp_cal_r["allocated_pod_s_mean"]), 1),
+        "alloc_cost_per_succ": round(float(comp_cal_r["cost_per_succ_alloc_mean"]), 4),
+        "rei_1pct_alloc": "infeas.",
+        "breakeven_lambda_ready_alloc": "--",
+    })
+    t11_rows.append({
+        "regime": "Composite 1,800 s (2 pulses, n=5)",
+        "arm_label": "Min-5 HPA",
+        "n": 5,
+        "err_mean_sd": "0.00",
+        "err_med_iqr_range": "0 drops",
+        "http200_p99_s": round(float(comp_m5_r["http200_p99_s_mean"]), 3),
+        "sched_slo500ms_pct": round(float(comp_m5_r["sched_slo500ms_viol_pct_mean"]), 2),
+        "ready_pod_s": round(float(comp_m5_r["ready_pod_s_mean"]), 1),
+        "alloc_pod_s": round(float(comp_m5_r["allocated_pod_s_mean"]), 1),
+        "alloc_cost_per_succ": round(float(comp_m5_r["cost_per_succ_alloc_mean"]), 4),
+        "rei_1pct_alloc": "0.196",
         "breakeven_lambda_ready_alloc": f"{ep_c['lambda_star_ready']:.2f} / {ep_c['lambda_star_alloc']:.2f}",
     })
     _write_csv("table_11_coldstart_and_breakeven.csv", t11_rows)
