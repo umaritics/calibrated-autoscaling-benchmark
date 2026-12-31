@@ -515,8 +515,8 @@ Alibaba CPU\% & 60\,s & GBDT & 1.727 & 2.133 & 14.52 & 1.785 \\
 Table~\ref{tab:forecast} and Fig.~\ref{fig:offline} summarize the offline rolling-origin audits. Across all 600 synthetic D1 scenarios (15\,min native pod-count units), naive persistence beat exponential smoothing and GBDT at 15\,min on four of six patterns: burst (1.038 vs.\ 1.475 ES MAE), chaotic (2.670), growing (0.366), and stepped (0.610), while GBDT led seasonal (0.533) and on/off (5.586). Auditing all 42 released D2 traces reproduced published first-desired-increase deltas within $10^{-9}$\,s and flagged 183 rows where ready replicas exceeded current replicas. On real-world logs, exponential smoothing lowered MAE below persistence by 7.64\%--10.29\% on 5\,min NASA request bins and 23.80\%--23.90\% on 10\,s Alibaba container CPU\%, while GBDT improved over exponential smoothing by at most 5.49\% at 5\,min NASA and 0.60\% at 60\,min.
 
 \begin{figure}[!b]
-\centering
-\includegraphics[trim=3bp 4bp 3bp 3bp,clip,width=0.88\columnwidth]{figures/fig_offline_mae.pdf}
+\raggedright
+\includegraphics[trim=3bp 4bp 3bp 3bp,clip,width=0.812\columnwidth]{figures/fig_offline_mae.pdf}
 \caption{Lowest mean 15-minute MAE across all 600 D1 scenarios (100 per pattern). Naive persistence leads four of six patterns.}
 \label{fig:offline}
 \end{figure}
@@ -555,8 +555,8 @@ Table~\ref{tab:r1_supp} reports the six-level identical-policy HPA target fronti
 
 \begin{figure}[!b]
 \centering
-\resizebox{0.87\columnwidth}{!}{%
-\begin{tikzpicture}[font=\scriptsize]
+\resizebox{0.94\columnwidth}{!}{%
+\begin{tikzpicture}[font=\scriptsize, y=1.40cm]
 \begin{scope}
   \draw[->] (0,0) -- (5.4,0) node[right] {\tiny Alloc.\ pod-s};
   \draw[->] (0,0) -- (0,2.75) node[above] {\tiny Error (\%)};
