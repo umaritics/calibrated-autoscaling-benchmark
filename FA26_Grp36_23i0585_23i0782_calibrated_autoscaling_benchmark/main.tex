@@ -22,12 +22,12 @@
 \usepackage{xcolor}
 \usepackage{tikz}
 \usetikzlibrary{arrows.meta,positioning,fit,calc,shapes.geometric,backgrounds,shadows}
-\setlength{\textfloatsep}{5pt plus 1.5pt minus 1.5pt}
-\setlength{\dbltextfloatsep}{5pt plus 1.5pt minus 1.5pt}
-\setlength{\floatsep}{4pt plus 1.5pt minus 1.5pt}
-\setlength{\dblfloatsep}{4pt plus 1.5pt minus 1.5pt}
-\setlength{\abovecaptionskip}{2pt}
-\setlength{\belowcaptionskip}{0.5pt}
+\setlength{\textfloatsep}{2pt plus 1pt minus 1pt}
+\setlength{\dbltextfloatsep}{2pt plus 1pt minus 1pt}
+\setlength{\floatsep}{2pt plus 1pt minus 1pt}
+\setlength{\dblfloatsep}{2pt plus 1pt minus 1pt}
+\setlength{\abovecaptionskip}{1pt}
+\setlength{\belowcaptionskip}{0pt}
 \renewcommand{\arraystretch}{0.87}
 \def\IEEEbibitemsep{0pt plus 0.2pt}
 
@@ -516,7 +516,7 @@ Table~\ref{tab:forecast} and Fig.~\ref{fig:offline} summarize the offline rollin
 
 \begin{figure}[!b]
 \centering
-\includegraphics[width=0.64\columnwidth]{figures/fig_offline_mae.pdf}
+\includegraphics[trim=3bp 4bp 3bp 3bp,clip,width=0.88\columnwidth]{figures/fig_offline_mae.pdf}
 \caption{Lowest mean 15-minute MAE across all 600 D1 scenarios (100 per pattern). Naive persistence leads four of six patterns.}
 \label{fig:offline}
 \end{figure}
@@ -555,6 +555,7 @@ Table~\ref{tab:r1_supp} reports the six-level identical-policy HPA target fronti
 
 \begin{figure}[!b]
 \centering
+\resizebox{0.87\columnwidth}{!}{%
 \begin{tikzpicture}[font=\scriptsize]
 \begin{scope}
   \draw[->] (0,0) -- (5.4,0) node[right] {\tiny Alloc.\ pod-s};
@@ -594,7 +595,8 @@ Table~\ref{tab:r1_supp} reports the six-level identical-policy HPA target fronti
   \node[red!70!black, above=2.5pt] at (4.67,0.54) {\tiny HW orig.};
   \fill[black] (4.96,0.0) circle (1.5pt) node[above=2pt, xshift=2pt] {\tiny St-8};
 \end{scope}
-\end{tikzpicture}
+\end{tikzpicture}%
+}
 \caption{Allocated-capacity burst Pareto frontier (300\,s, 80\,RPS peak, unified 4-vCPU VM, $n{=}3$--$5$). Under $\epsilon{\le}1\%$, design-peak Static-4 (1,200\,pod\mbox{-}s) and Min-3/Min-5 floors dominate default, retuned, and grid-tuned HW as well as Linear 70\%.}
 \label{fig:pareto}
 \end{figure}
@@ -685,7 +687,12 @@ Composite (1,800\,s, 2 pulses) & Tuned 70\% vs.\ \textbf{Min-5} (5) & 1.34 vs.\ 
 
 \begin{figure*}[!b]
 \centering
-\includegraphics[width=0.59\textwidth]{figures/fig_r2_coldstart_breakeven.pdf}
+\begin{minipage}[b]{\columnwidth}\centering
+\includegraphics[trim=4bp 5bp 229bp 5bp,clip,height=0.613\columnwidth]{figures/fig_r2_coldstart_breakeven.pdf}
+\end{minipage}\hfill%
+\begin{minipage}[b]{\columnwidth}\centering
+\includegraphics[trim=228bp 5bp 3bp 5bp,clip,height=0.613\columnwidth]{figures/fig_r2_coldstart_breakeven.pdf}
+\end{minipage}
 \caption{(a) Variable cold-start burst errors across 70 runs ($n{=}10$ dynamic, $n{=}5$ min-5; 388 logged pod starts): Tuned 70\% averages 44.41\% (uniform) and 42.91\% (log-normal) while Min-5 holds 0.00\%. (b) Out-of-sample $1\times$-calibrated floor break-even curve $T^*(\lambda)$ (Eq.~8) with joint $(\Delta r_{\mathrm{quiet}}{\in}[1.65, 4.0]$\,pod\mbox{-}s/s, $\Delta P_{\mathrm{pulse}}{\in}[0, 240]$\,pod\mbox{-}s) sensitivity envelope, out-of-sample $2\times/3\times$ cold-pulse points, and in-sample pre-warmed regime fit ($N_{\mathrm{drop}}{=}361.3$/pulse, $T^*{=}14.2$\,min) at the $n{=}5$ 30\,min composite point ($\lambda^*_{\mathrm{alloc}}{=}4.10$, 15\,min/pulse).}
 \label{fig:r2_var_be}
 \end{figure*}
