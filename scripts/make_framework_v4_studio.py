@@ -326,7 +326,7 @@ def build_mini_plots() -> dict[str, str]:
         ax.add_patch(mpatches.FancyBboxPatch((0.35 + i * 1.15, 0.24), 0.95, 0.36,
                                              boxstyle="round,pad=0,rounding_size=0.08",
                                              facecolor="#DBEAFE", edgecolor=INDIGO, lw=1.0, ls="--"))
-    ax.text(2.50, 0.72, "4 Held-Out", fontsize=7.0, fontweight="bold", color=SLATE, ha="center")
+    ax.text(2.50, 0.72, "4 Design-Pk", fontsize=7.0, fontweight="bold", color=SLATE, ha="center")
     ax.text(7.20, 0.72, "6–8 Cap", fontsize=7.0, fontweight="bold", color=INDIGO, ha="center")
     ax.set_xlim(0, 9.8)
     ax.set_ylim(0.08, 0.95)
@@ -582,18 +582,18 @@ text((C2X + 0.09, CY1 + 0.89, C2W - 0.18, 0.78),
        (" (50% / 70%, 20 s ahead)", {"color": SLATE, "size": 10.5})]],
      margins=(0, 0, 0, 0), spacing=1.08)
 
-# Card 1C: Static & Held-Out Sizing
+# Card 1C: Static & Design-Peak Sizing
 C3X, C3W = C2X + C2W + 0.12, 2.48
 box(C3X, CY1, C3W, CH1, fill="#FFFFFF", line="#D8E2F8", lw=1.05, radius=0.06)
 pic(ICONS["lock"], C3X + 0.10, CY1 + 0.08, w=0.26, h=0.26)
-text((C3X + 0.40, CY1 + 0.07, 1.40, 0.28),
-     [[("Static & Held-Out", {"bold": True, "color": NAVY_DARK, "size": 11.6})]],
+text((C3X + 0.40, CY1 + 0.07, 1.44, 0.28),
+     [[("Static & Peak-Sized", {"bold": True, "color": NAVY_DARK, "size": 11.4})]],
      anchor=MSO_ANCHOR.MIDDLE, margins=(0, 0, 0, 0))
 pill(C3X + C3W - 0.70, CY1 + 0.09, 0.60, 0.24, "Fixed", bg="#F1F5F9", border=BORDER, fg=SLATE, size=9.2)
 pic(PLOTS["strip_oracle"], C3X + 0.09, CY1 + 0.39, w=C3W - 0.18, h=0.46)
 text((C3X + 0.09, CY1 + 0.89, C3W - 0.18, 0.78),
-     [[("\u2022 Held-out Static-4 & Floor-6", {"bold": True, "color": INK, "size": 10.5})],
-      [("\u2022 3\u20138 fixed pods (0% leakage)", {"color": SLATE, "size": 10.5})],
+     [[("\u2022 Design-peak Static-4 & Floor-6", {"bold": True, "color": INK, "size": 10.4})],
+      [("\u2022 3\u20138 fixed pods (peak / cap)", {"color": SLATE, "size": 10.5})],
       [("\u2022 Isolates pod startup lag", {"italic": True, "bold": True, "color": INDIGO, "size": 10.5})]],
      margins=(0, 0, 0, 0), spacing=1.08)
 
@@ -794,7 +794,7 @@ text((E2X + 0.09, CY3 + 0.69, E2W - 0.18, 0.44),
       [("\u2022 ", {"color": SLATE, "size": 9.9}),
        ("Cost/succ & REI", {"bold": True, "color": TEAL, "size": 9.9}),
        ("1%", {"sub": True, "bold": True, "color": TEAL, "size": 8.3}),
-       (" \u00b7 ANOVA & BH", {"color": SLATE, "size": 9.9})]],
+       (" \u00b7 ANOVA, Holm & BH", {"color": SLATE, "size": 9.7})]],
      margins=(0, 0, 0, 0), spacing=1.05)
 
 # Card 3C: Key Regime Tradeoffs
@@ -831,7 +831,7 @@ corpus_rows = [
     ("03", "R3 Calibration", "68 runs", INDIGO_SOFT, INDIGO_BD, INDIGO,
      "Unified 4-vCPU VM", TEAL, "Uncapped 70%, floors, grid HW"),
     ("04", "R4 Parity & Scope", "203 runs", INDIGO_SOFT, INDIGO_BD, INDIGO,
-     "1- & 3-Node 4-vCPU VM", TEAL, "120 s, held-out, n=5, I/O, 3-node"),
+     "1- & 3-Node 4-vCPU VM", TEAL, "120 s, peak-sized, n=5, I/O, 3-node"),
     ("05", "Host & Offline", "40 + 642", SAGE_SOFT, SAGE_BD, SAGE,
      "8-vCPU + Rolling Splits", SAGE, "22 8-vCPU + 18 120 s \u00b7 D1/D2 MAE"),
 ]

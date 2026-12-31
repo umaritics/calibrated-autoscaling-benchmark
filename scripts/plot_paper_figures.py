@@ -122,21 +122,21 @@ def fig_live_qos() -> None:
         ("hpa_tuned_min5", "Min-5 HPA", "#8172B2"),
     ]
     x = np.arange(len(workloads))
-    width = 0.19
-    offsets = [-1.5 * width, -0.5 * width, 0.5 * width, 1.5 * width]
+    width = 0.185
 
-    fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(COL_W, 3.65), sharex=True)
-    for idx, (arm_key, label, col) in enumerate(arm_specs):
-        for j, (ds_key, _) in enumerate(workloads):
-            r = rows.get((ds_key, arm_key))
-            if r is None:
-                continue
+    fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(COL_W, 3.72), sharex=True)
+    for j, (ds_key, _) in enumerate(workloads):
+        present = [(arm_key, label, col) for arm_key, label, col in arm_specs if (ds_key, arm_key) in rows]
+        m_cnt = len(present)
+        grp_offsets = [(k - (m_cnt - 1) / 2.0) * width for k in range(m_cnt)]
+        for k, (arm_key, label, col) in enumerate(present):
+            r = rows[(ds_key, arm_key)]
             err_m = float(r["error_pct_mean"])
             err_s = float(r["error_pct_sd"])
             pod_m = float(r["allocated_pod_s_mean"])
             pod_s = float(r["allocated_pod_s_sd"])
             ax1.bar(
-                x[j] + offsets[idx],
+                x[j] + grp_offsets[k],
                 err_m,
                 width,
                 yerr=err_s,
@@ -148,7 +148,7 @@ def fig_live_qos() -> None:
                 linewidth=0.35,
             )
             ax2.bar(
-                x[j] + offsets[idx],
+                x[j] + grp_offsets[k],
                 pod_m,
                 width,
                 yerr=pod_s,
@@ -161,10 +161,10 @@ def fig_live_qos() -> None:
             )
 
     ax1.axhline(1.0, color="#DC2626", ls="--", lw=0.8, alpha=0.85)
-    ax1.text(0.50, 2.8, "1% SLO", color="#DC2626", fontsize=6.0, ha="center")
+    ax1.text(2.38, 3.0, "1% SLO", color="#DC2626", fontsize=6.0, ha="right")
     ax1.set_ylabel("Error rate (%)\n(mean ± SD, n=5)")
-    ax1.set_title("Overload-oriented replays (unified 4-vCPU, n=5)")
-    ax1.set_ylim(0, 72)
+    ax1.set_title("Overload-oriented replays (unified 4-vCPU, n=5)", pad=5)
+    ax1.set_ylim(0, 74)
     ax1.set_xticks(x)
     ax1.set_xticklabels([w[1] for w in workloads])
 
@@ -262,16 +262,16 @@ def fig_nasa_rei() -> None:
     x = np.arange(len(labels))
     w = 0.30
 
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(COL_W * 1.62, 2.45))
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(COL_W * 1.66, 2.62))
     ax1.bar(x, err, width=0.45, yerr=err_sd, capsize=2, error_kw={"lw": 0.6},
             color=colors, edgecolor="black", linewidth=0.35)
     ax1.axhline(1.0, color="#DC2626", ls="--", lw=0.85)
-    ax1.text(3.40, 2.4, "1% SLO", color="#DC2626", fontsize=6.0, ha="right")
+    ax1.text(3.22, 3.0, "1% SLO", color="#DC2626", fontsize=6.0, ha="right")
     ax1.set_ylabel("Request error rate (%)")
     ax1.set_xticks(x)
     ax1.set_xticklabels(labels, rotation=16, ha="right")
-    ax1.set_title("Errors (unified 4-vCPU, n=5)")
-    ax1.set_ylim(0, 68)
+    ax1.set_title("Errors (unified 4-vCPU, n=5)", pad=4)
+    ax1.set_ylim(0, 70)
 
     ax2.bar(x - w / 2, raw_rei, w, facecolor="none", edgecolor="#64748B", hatch="///",
             linewidth=0.5, label="Unmasked REI")
@@ -286,14 +286,14 @@ def fig_nasa_rei() -> None:
     ax2b.set_ylabel("Alloc. pod-s / success")
     ax2.set_xticks(x)
     ax2.set_xticklabels(labels, rotation=16, ha="right")
-    ax2.set_title("SLO-gated vs unmasked REI")
-    ax2.set_ylim(0, 0.23)
-    ax2b.set_ylim(0, 0.21)
+    ax2.set_title("SLO-gated vs unmasked REI", pad=4)
+    ax2.set_ylim(0, 0.265)
+    ax2b.set_ylim(0, 0.24)
     h1, l1 = ax2.get_legend_handles_labels()
     h2, l2 = ax2b.get_legend_handles_labels()
-    ax2.legend(h1 + h2, l1 + l2, loc="upper left", fontsize=5.3, frameon=False)
+    ax2.legend(h1 + h2, l1 + l2, loc="upper left", fontsize=5.4, frameon=False)
     fig.suptitle("NASA overload (n=5): SLO-gated efficiency eliminates overload bias", fontsize=8.3, y=0.98)
-    fig.tight_layout()
+    fig.tight_layout(rect=[0, 0, 1, 0.93])
     fig.savefig(OUT / "fig_nasa_rei.pdf", pad_inches=0.03)
     plt.close(fig)
 

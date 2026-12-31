@@ -62,14 +62,14 @@ def main() -> None:
     # Table 1: Benchmark comparison
     _write_csv("table_01_benchmark_comparison.csv", [
         {"study": "Duman & Eken [2]", "workloads": "6 synth. + 2 traces", "hpa_tuning_ablation": "50% / 60 s only", "req_qos": "Partial", "artifacts": "Traces/code"},
-        {"study": "RLScale-Bench [45]", "workloads": "6 workloads (RL)", "hpa_tuning_ablation": "Calibrated rule HPA", "req_qos": "Cost/viol.", "artifacts": "Code"},
+        {"study": "RLScale-Bench [45]", "workloads": "6 workloads (RL)", "hpa_tuning_ablation": "Calibrated rule HPA", "req_qos": "Cost/viol.", "artifacts": "Code/sim."},
         {"study": "Beshley et al. [46]", "workloads": "Web stochastic", "hpa_tuning_ablation": "Reactive HPA", "req_qos": "SLA viol.", "artifacts": "Not released"},
         {"study": "Augustyn et al. [18]", "workloads": "Medical traffic", "hpa_tuning_ablation": "Target + window sweep", "req_qos": "Latency", "artifacts": "Configs"},
         {"study": "AAPA [4]", "workloads": "Azure Functions", "hpa_tuning_ablation": "Default HPA", "req_qos": "SLO/REI", "artifacts": "Simulator"},
         {"study": "LARE-HPA [5]", "workloads": "Microservices", "hpa_tuning_ablation": "Default HPA", "req_qos": "Latency", "artifacts": "Code"},
         {"study": "PAHPA [26]", "workloads": "Web microservices", "hpa_tuning_ablation": "Default HPA", "req_qos": "p99 lat.", "artifacts": "Not released"},
         {"study": "ARAScaler [3]", "workloads": "4 traffic states", "hpa_tuning_ablation": "Default HPA", "req_qos": "SLA/cost", "artifacts": "Not released"},
-        {"study": "Our Method", "workloads": "6 synth. + 3 traces (CPU & I/O, 1/3-node)", "hpa_tuning_ablation": "50-80% + 1-fac. + held-out", "req_qos": "Full + p99 + REI_1%", "artifacts": "CSV/YAML"},
+        {"study": "Our Method", "workloads": "6 synth. + 3 traces (CPU & I/O, 1/3-node)", "hpa_tuning_ablation": "50-80% + 1-fac. + peak", "req_qos": "Full + p99 + REI_1%", "artifacts": "CSV/YAML"},
     ])
 
     # Table 2: Controller arms (28 manifests in 16 rows)
@@ -79,7 +79,7 @@ def main() -> None:
         {"arm": "Tuned HPA (70%, capped)", "manifests": 1, "target_cpu": "70%", "scaling_policy": "300 s (50%/60 s) / +4/60 s", "predictor_settings": "None (calibrated reactive)"},
         {"arm": "Uncapped 70% HPA", "manifests": 1, "target_cpu": "70%", "scaling_policy": "300 s (50%/60 s) / 0 s up (uncapped)", "predictor_settings": "None (burst cap control)"},
         {"arm": "HPA frontier (75-80%)", "manifests": 2, "target_cpu": "75/80%", "scaling_policy": "300 s (50%/60 s) / +4/60 s", "predictor_settings": "None (target sweep)"},
-        {"arm": "Pre-warmed floor HPA (R_min 2..8)", "manifests": 7, "target_cpu": "70%", "scaling_policy": "300 s / +4/60 s, R_min in {2,3,4,5,6,7,8}", "predictor_settings": "None (floor sweep & held-out Floor-6)"},
+        {"arm": "Pre-warmed floor HPA (R_min 2..8)", "manifests": 7, "target_cpu": "70%", "scaling_policy": "300 s / +4/60 s, R_min in {2,3,4,5,6,7,8}", "predictor_settings": "None (floor sweep & design-peak Floor-6)"},
         {"arm": "70% target-only HPA", "manifests": 1, "target_cpu": "70%", "scaling_policy": "60 s down / 0 s up (uncapped)", "predictor_settings": "None (1-factor ablation)"},
         {"arm": "300 s down-only HPA", "manifests": 1, "target_cpu": "50%", "scaling_policy": "300 s down / 0 s up (uncapped)", "predictor_settings": "None (1-factor ablation)"},
         {"arm": "Bound-up-only HPA", "manifests": 1, "target_cpu": "50%", "scaling_policy": "60 s down / +4/60 s", "predictor_settings": "None (1-factor ablation)"},
@@ -89,7 +89,7 @@ def main() -> None:
         {"arm": "HW grid-tuned (70%, m=4)", "manifests": 1, "target_cpu": "70%", "scaling_policy": "Operator default (10 s sync, uncapped)", "predictor_settings": "alpha=0.5, beta=0.2, gamma=0.1, m=4"},
         {"arm": "HW / HW retuned (15 s sync)", "manifests": 2, "target_cpu": "50% / 70%", "scaling_policy": "Operator default (15 s sync, uncapped)", "predictor_settings": "Cadence-matched 15 s sync"},
         {"arm": "Linear PHPA (50% / 70%)", "manifests": 2, "target_cpu": "50% / 70%", "scaling_policy": "Operator default (10 s sync, uncapped)", "predictor_settings": "Linear regression, 20 s ahead, hist. 6"},
-        {"arm": "Static pools (3-8 pods)", "manifests": 1, "target_cpu": "--", "scaling_policy": "Fixed 3, 4 (held-out), 5, 6, 8 pods", "predictor_settings": "No autoscaler (held-out & oracle caps)"},
+        {"arm": "Static pools (3-8 pods)", "manifests": 1, "target_cpu": "--", "scaling_policy": "Fixed 3, 4 (design-peak), 5, 6, 8 pods", "predictor_settings": "No autoscaler (design-peak & oracle caps)"},
     ])
 
     # Table 3: Phase A + R3 Core 300s (n=5)
@@ -213,20 +213,21 @@ def main() -> None:
     t6_specs = [
         ("Seasonal (80 RPS)", "Static-6 (retrospective HW-mean cap)", "revision_campaign", "C_static_equal", "seasonal_qos_300s", "static_equal"),
         ("Burst (80 RPS)", "Static-3 (post-hoc sweep min.)", "expansion_r3", "task2a_floor_highpeak/static_3", "burst_qos_300s", "static_equal"),
-        ("Burst (80 RPS)", "Static-4 (held-out D1 limit, ceil(80/22.0))", "expansion_r3", "task2a_floor_highpeak/static_4", "burst_qos_300s", "static_equal"),
+        ("Burst (80 RPS)", "Static-4 (design-peak limit, ceil(80/22.0))", "expansion_r3", "task2a_floor_highpeak/static_4", "burst_qos_300s", "static_equal"),
         ("Burst (80 RPS)", "Static-8 (retrospective HW-mean cap)", "revision_campaign", "C_static_equal", "burst_qos_300s", "static_equal"),
         ("Burst (80 RPS)", "Min-2 HPA (dynamic scale-out 2->6)", "expansion_r3", "task2a_floor_highpeak", "burst_qos_300s", "hpa_tuned_min2"),
         ("Burst (80 RPS)", "Min-3 HPA (post-hoc sweep min.)", "expansion_r3", "task2a_floor_highpeak", "burst_qos_300s", "hpa_tuned_min3"),
         ("Burst (80 RPS)", "Min-4 HPA", "expansion_r3", "task2a_floor_highpeak", "burst_qos_300s", "hpa_tuned_min4"),
         ("Burst (80 RPS)", "Min-5 HPA", "expansion_r3", "task2a_floor_highpeak", "burst_qos_300s", "hpa_tuned_min5"),
-        ("Burst (80 RPS)", "Floor-6 HPA (held-out D1 70%, ceil(80/15.24))", "expansion_r3", "task2a_floor_highpeak", "burst_qos_300s", "hpa_tuned_min6"),
+        ("Burst (80 RPS)", "Floor-6 HPA (design-peak 70%, ceil(80/15.24))", "expansion_r3", "task2a_floor_highpeak", "burst_qos_300s", "hpa_tuned_min6"),
         ("Azure Burst (85 RPS, OOS)", "Uncapped 70% HPA (300 s down)", "expansion_r4", "task1b_heldout_sizing_validation", "azure_llm_burst_300s", "hpa_target70_uncapped_down300"),
-        ("Azure Burst (85 RPS, OOS)", "Static-4 (held-out D1 limit)", "expansion_r4", "task1b_heldout_sizing_validation", "azure_llm_burst_300s", "static_equal"),
-        ("Azure Burst (85 RPS, OOS)", "Floor-6 HPA (held-out D1 70%)", "expansion_r4", "task1b_heldout_sizing_validation", "azure_llm_burst_300s", "hpa_tuned_min6"),
+        ("Azure Burst (85 RPS, OOS)", "Static-4 (80-RPS design-peak limit)", "expansion_r4", "task1b_heldout_sizing_validation", "azure_llm_burst_300s", "static_equal"),
+        ("Azure Burst (85 RPS, OOS)", "Floor-6 HPA (80-RPS design-peak 70%)", "expansion_r4", "task1b_heldout_sizing_validation", "azure_llm_burst_300s", "hpa_tuned_min6"),
         ("High-Peak (140 RPS, off-design)", "Min-5 HPA (scales above floor)", "expansion_r3", "task2a_floor_highpeak", "burst_highpeak_300s", "hpa_tuned_min5"),
         ("High-Peak (140 RPS, off-design)", "Floor-6 HPA (80-RPS floor, scales above)", "expansion_r4", "task1b_heldout_sizing_validation", "burst_highpeak_300s", "hpa_tuned_min6"),
         ("High-Peak (140 RPS, off-design)", "HW grid-tuned (70%, m=4)", "expansion_r3", "task2a_floor_highpeak", "burst_highpeak_300s", "holtwinters_gridtuned"),
         ("High-Peak (140 RPS, off-design)", "HW retuned (70%, m=8)", "expansion_r3", "task2a_floor_highpeak", "burst_highpeak_300s", "holtwinters_tuned"),
+        ("High-Peak (140 RPS, off-design)", "Uncapped 70% HPA (300 s down, exploratory)", "expansion_r3", "task2a_floor_highpeak", "burst_highpeak_300s", "hpa_target70_uncapped_down300"),
         ("High-Peak (140 RPS, off-design)", "Tuned HPA (70%, capped, exploratory)", "expansion_r3", "task2a_floor_highpeak", "burst_highpeak_300s", "calibrated_hpa"),
     ]
     t6_rows = []
@@ -538,7 +539,7 @@ def main() -> None:
 
     t12b_rows = []
     for _, r in contrasts.iterrows():
-        t12b_rows.append({
+            t12b_rows.append({
             "family": str(r["family"]),
             "contrast": str(r["contrast"]),
             "n_a": int(r["n_a"]),
@@ -549,6 +550,7 @@ def main() -> None:
             "p_welch": f"{r['p_welch']:.3e}",
             "p_holm_welch": f"{r['p_holm_welch']:.3e}",
             "p_perm": f"{r['p_perm']:.4f}",
+            "p_holm_perm": f"{r['p_holm_perm']:.4f}",
             "p_bh_perm": f"{r['p_bh_perm']:.4f}",
         })
     _write_csv("table_12b_planned_contrasts.csv", t12b_rows)

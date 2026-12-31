@@ -140,7 +140,7 @@ def main() -> None:
     ax2.fill_between(lams, 0, t_high, color="#DCFCE7", alpha=0.45)
     ax2.plot(lams, t_emp, color="#047857", lw=1.7, label="Cold OOS 1× (Δr=2.16)")
     ax2.plot(lams, t_high, color="#2563EB", lw=1.15, ls="--", label="Cold ideal (Δr=4.0)")
-    ax2.plot(lams, t_prewarm, color="#7C3AED", lw=1.45, ls="-.", label="Pre-warmed (361 drops/pulse)")
+    ax2.plot(lams, t_prewarm, color="#7C3AED", lw=1.45, ls="-.", label="Pre-warmed fit (361 drops/pulse)")
 
     # Cold-start 600 s empirical points (allocated pod-s lambda*, T_inter in min)
     cold_pts = [
@@ -165,7 +165,7 @@ def main() -> None:
     ax2.scatter([comp_x], [comp_y], marker="D", color="#7C3AED", s=30, zorder=6,
                 edgecolors="white", linewidths=0.5)
     ax2.annotate(
-        "30m comp. (n=5,\nλ*=4.10, T*=14.2m)",
+        "30m comp. fit (n=5,\nλ*=4.10, T*=14.2m)",
         xy=(comp_x, comp_y),
         xytext=(2.32, 18.5),
         fontsize=6.2,
